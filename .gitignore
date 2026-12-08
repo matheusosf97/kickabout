@@ -46,3 +46,9 @@ yarn-error.*
 # pacote para download
 pelada-app.zip
 kickabout-app.zip
+functions/.env.local
+functions/node_modules/
+*.log
+storage-debug.log
+firebase-debug.log
+ui-debug.log

@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { text, formatDate, promotedAfterDrop, sameTeams, chunk, T } = require('./lib');
+
+test('every language has every message', () => {
+  for (const l of Object.keys(T)) assert.deepStrictEqual(Object.keys(T[l]).sort(), Object.keys(T.en).sort(), l);
+});
+
+test('text fills variables and falls back to English', () => {
+  assert.match(text('paid', 'pt', { date: 'qua' }), /Pagamento confirmado para qua/);
+  assert.match(text('paid', 'xx', { date: 'Wed' }), /Payment confirmed for Wed/);
+});
+
+test('formatDate uses the group time zone', () => {
+  const when = Date.UTC(2026, 11, 9, 9, 0); // 20:00 in Sydney (AEDT, UTC+11)
+  assert.match(formatDate(when, 'en', 'Australia/Sydney'), /8:00\s?pm|20:00/i);
+  assert.match(formatDate(when, 'pt', 'Australia/Sydney'), /20:00/);
+});
+
+test('promotedAfterDrop picks the first on the waiting list', () => {
+  const after = [1, 2, 3].map((at) => ({ uid: 'u' + at, at }));
+  // 3 spots, someone from the list (at=0) drops: u3 was waiting and is now in
+  assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 0 }, after, 3), 'u3');
+  // someone from the waiting list drops: nobody promoted
+  assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 9 }, after, 3), null);
+  // list not full: nobody was waiting
+  assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 0 }, after, 4), null);
+});
+
+test('sameTeams and chunk', () => {
+  assert.ok(sameTeams([{ players: ['a'] }], [{ players: ['a'] }]));
+  assert.ok(!sameTeams([{ players: ['a'] }], [{ players: ['b'] }]));
+  assert.deepStrictEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+});

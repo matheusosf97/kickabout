@@ -15,6 +15,11 @@ const config = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
+export const PRIVACY_URL =
+  process.env.EXPO_PUBLIC_PRIVACY_URL || `https://${config.projectId}.web.app/privacy.html`;
+
+export const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL || `https://${config.projectId}.web.app/terms.html`;
+
 export const firebaseConfigured = !!config.apiKey && !!config.projectId;
 
 const app = getApps().length ? getApp() : initializeApp(config);

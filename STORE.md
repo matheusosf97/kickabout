@@ -1,0 +1,268 @@
+# Kickabout: guia para publicar nas lojas
+
+Tudo o que você vai precisar copiar e colar na App Store Connect e no Google Play Console está aqui. A ordem é: **(A) preparar o Firebase → (B) preparar o EAS → (C) Apple → (D) Google**.
+
+Material pronto neste repositório:
+
+| O quê | Onde |
+|---|---|
+| Prints iPhone 6.9" (1290×2796), EN / PT / ES | `store-assets/ios/<idioma>/` |
+| Prints Android (1080×2160), EN / PT / ES | `store-assets/android/<idioma>/` |
+| Imagem de destaque do Google Play (1024×500) | `store-assets/play-feature-graphic.jpg` |
+| Ícone do Google Play (512×512) | `store-assets/play-icon-512.png` |
+| Site: suporte, privacidade, termos, exclusão de conta | `website/` (publicado no Firebase Hosting) |
+| Conta e grupo de demonstração para os revisores | `scripts/seed-demo.js` |
+
+---
+
+## A. Firebase (uma vez)
+
+1. Crie o projeto e ative **Authentication (E-mail/senha)**, **Firestore** e **Storage**, todos na região **australia-southeast1 (Sydney)**. A política de privacidade diz Sydney, e as funções estão configuradas para essa região.
+2. Mude para o plano **Blaze** (pago conforme o uso). As notificações (Cloud Functions) e o Storage exigem esse plano. Para um grupo de pelada o uso fica dentro da cota grátis, mas crie um **alerta de orçamento** de US$ 5 em *Google Cloud → Faturamento → Orçamentos*.
+3. Edite `website/contact.js` com o **seu e-mail de suporte** e o nome que deve aparecer como responsável (seu nome ou o nome do app).
+4. Publique tudo:
+   ```bash
+   npm i -g firebase-tools
+   firebase login
+   firebase use --add                     # escolha o projeto
+   (cd functions && npm install)
+   firebase deploy                        # regras, índices, funções e site
+   ```
+5. Anote os endereços do site, que você vai usar nas lojas:
+   - Suporte: `https://SEU-PROJETO.web.app/`
+   - Privacidade: `https://SEU-PROJETO.web.app/privacy.html`
+   - Termos: `https://SEU-PROJETO.web.app/terms.html`
+   - Exclusão de conta: `https://SEU-PROJETO.web.app/delete-account.html`
+6. Copie `.env.example` para `.env` e preencha com a configuração web do Firebase.
+
+## B. EAS (Expo) (uma vez)
+
+```bash
+npm install
+npx eas-cli@latest login               # crie uma conta grátis em expo.dev
+npx eas-cli@latest init                # grava o projectId no app.json (necessário para as notificações)
+```
+
+Envie as variáveis do `.env` para os builds na nuvem. O `.env` não vai para o GitHub nem para o EAS automaticamente:
+
+```bash
+npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBASE_API_KEY --value "..." --visibility plaintext
+# repita para as 6 variáveis EXPO_PUBLIC_FIREBASE_*
+```
+
+> Essas chaves do Firebase Web **não são segredas**: elas vão dentro do app. Quem protege os dados são as regras do Firestore e do Storage, que já estão testadas.
+
+**Notificações no Android:** o Expo precisa de uma credencial do FCM.
+1. No Firebase, adicione um **app Android** com o pacote `com.kickaboutapp.mobile`.
+2. Em *Configurações do projeto → Contas de serviço*, gere uma **chave privada** (JSON).
+3. Rode `npx eas-cli@latest credentials`, escolha Android → production → *Google Service Account* → *FCM V1* e envie o JSON.
+
+**Notificações no iPhone:** o EAS cria a chave APNs sozinho na primeira build. Basta responder "Yes" quando ele perguntar.
+
+## C. Apple: App Store
+
+**Conta:** Apple Developer Program, US$ 99 por ano, em <https://developer.apple.com/programs/enroll/>. Como pessoa física, o nome que aparece na loja é o seu nome legal.
+
+1. Gere a build e envie:
+   ```bash
+   npx eas-cli@latest build --platform ios --profile production
+   npx eas-cli@latest submit --platform ios
+   ```
+   O `submit` cria o app na App Store Connect, se ainda não existir, e manda a build para o **TestFlight**. Teste nele com a galera antes de pedir a revisão.
+2. Preencha a ficha com os textos da seção **Textos da loja**, abaixo.
+3. **Privacidade do app ("nutrition label"):**
+   - *Coleta dados?* **Sim.** Nada é usado para rastreamento (tracking).
+   - **Informações de contato → Endereço de e-mail:** vinculado ao usuário, finalidade *Funcionalidade do app*.
+   - **Informações de contato → Nome:** vinculado, *Funcionalidade do app*.
+   - **Conteúdo do usuário → Fotos ou vídeos** (comprovantes): vinculado, *Funcionalidade do app*.
+   - **Conteúdo do usuário → Outro conteúdo do usuário** (chat, presença, estatísticas): vinculado, *Funcionalidade do app*.
+   - **Identificadores → ID do usuário:** vinculado, *Funcionalidade do app*.
+   - URL da política de privacidade: a do item A.5.
+4. **Classificação etária:** responda *Mensagens e chat* / *conteúdo gerado pelo usuário* = **Sim**. Todo o resto (violência, apostas, conteúdo médico, web sem restrição etc.) = **Não**. O resultado esperado é **12+ ou 13+**.
+5. **Categoria:** principal **Esportes**, secundária **Redes sociais**. Preço **Grátis**. Disponibilidade: todos os países, ou só os que quiser.
+6. **Informações para a revisão:**
+   - Rode `node scripts/seed-demo.js SEU_PROJECT_ID UMA_SENHA_FORTE` **perto do envio**. Ele cria o grupo de demonstração e marca o próximo jogo para a semana seguinte.
+   - Login: `review@example.com`, com a senha que você escolheu.
+   - Notas, em inglês:
+     > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
+7. Clique em **Enviar para revisão**. A revisão costuma levar de 1 a 3 dias.
+
+## D. Google Play
+
+**Conta:** Google Play Console, US$ 25 uma vez, em <https://play.google.com/console/signup>. Contas **pessoais** novas precisam fazer um **teste fechado com pelo menos 12 testadores por 14 dias** antes de liberar a produção. A galera da pelada resolve isso.
+
+1. Crie o app no Play Console: nome **Kickabout**, idioma padrão *English (Australia)*, App, Grátis.
+2. Gere e envie:
+   ```bash
+   npx eas-cli@latest build --platform android --profile production
+   npx eas-cli@latest submit --platform android   # precisa de uma conta de serviço do Play; o EAS explica o passo a passo
+   ```
+   Se preferir, baixe o `.aab` do painel do EAS e envie manualmente em *Testar → Teste fechado*.
+3. **Teste fechado:** crie uma lista com os e-mails Google dos 12 ou mais amigos, mande o link de participação e espere 14 dias. Depois peça acesso à produção.
+4. **Ficha da loja:** use os textos abaixo, os prints de `store-assets/android/`, a imagem de destaque e o ícone de 512.
+5. **Segurança dos dados (Data safety):**
+   - Coleta dados? **Sim.** Compartilha com terceiros? **Não**. Prestadores de serviço, como o Firebase, não contam como compartilhamento.
+   - Dados criptografados em trânsito? **Sim.** O usuário pode pedir exclusão? **Sim**: dentro do app e pela URL de exclusão de conta (item A.5).
+   - **Informações pessoais:** Nome, Endereço de e-mail e IDs do usuário. Coletados, obrigatórios, finalidade *Funcionalidade do app* e *Gerenciamento da conta*.
+   - **Fotos e vídeos → Fotos** (comprovantes): opcional, *Funcionalidade do app*.
+   - **Mensagens → Outras mensagens no app** (chat): opcional, *Funcionalidade do app*.
+   - **Atividade no app → Outro conteúdo gerado pelo usuário** (presença, gols): *Funcionalidade do app*.
+   - Nenhum dado de localização, financeiro, contatos, saúde ou identificador de publicidade.
+6. **Conteúdo do app:**
+   - Política de privacidade: a URL do item A.5.
+   - Anúncios: **não**.
+   - Acesso ao app: informe a conta de demonstração (item C.6).
+   - Classificação (IARC): categoria *Rede social / comunicação*. *Usuários interagem* = Sim, *Compartilha localização* = Não, *Compras digitais* = Não.
+   - Público-alvo: **18+** (ou 13+). Não marque crianças.
+   - Exclusão de conta: a URL de `delete-account.html`.
+   - Apps financeiros: **Não**, porque o app não processa pagamentos.
+7. Envie para revisão. Costuma levar de algumas horas a 7 dias.
+
+---
+
+## Textos da loja
+
+Limites: Apple (nome 30, subtítulo 30, texto promocional 170, palavras-chave 100). Google (nome 30, descrição curta 80, descrição completa 4000). Todos os textos abaixo respeitam esses limites.
+
+### English (Australia), idioma principal
+
+- **Name:** Kickabout – Football Organiser
+- **Subtitle (Apple):** Organise your weekly football
+- **Short description (Google):** Organise your weekly football: RSVPs, payments, fair teams, stats and chat.
+- **Promotional text (Apple):** Stop chasing payments in the group chat. Confirm who’s playing, collect receipts, draw fair teams and track goals for your weekly kickabout.
+- **Keywords (Apple):** soccer,futsal,pickup,game,team,organiser,payment,receipt,roster,squad,sport,stats,league,friends
+- **Description:**
+
+```
+Kickabout is the easiest way to run your weekly game of football with friends.
+
+No more “who’s in?” threads or payment screenshots lost in the group chat. Everything for your game lives in one place.
+
+WHO’S PLAYING
+• Schedule games with date, time, venue, price and number of spots
+• Choose the format: futsal (5), 6, 7-a-side, 8, 9 or full 11-a-side
+• Players confirm in one tap; extra players go on a waiting list automatically
+• When someone drops out, the next in line is notified that they’re in
+
+PAYMENTS WITHOUT THE CHASE
+• Show your PayID, bank or Pix details right in the game
+• Players upload a photo of their receipt
+• Organisers approve, reject or mark cash payments
+• See at a glance who has paid, who is being checked and who still owes
+
+FAIR TEAMS IN ONE TAP
+• Draw 2 to 6 teams from confirmed (or paid) players
+• Balance teams by each player’s level (only organisers see levels)
+
+STATS & RANKING
+• Record the score, goals, assists and best player after each game
+• Season and all-time rankings: goals, assists, G+A, wins and MVPs
+
+GROUP CHAT
+• All the banter in one place, with report and block tools
+
+NOTIFICATIONS
+• New game, teams drawn, payment confirmed, spot opened, results and a reminder to pay before kick-off
+
+Available in English, Português and Español. Private groups, joined with an invite code.
+
+Kickabout does not process payments. Players pay organisers directly.
+```
+
+### Português (Brasil)
+
+- **Nome:** Kickabout – Pelada Organizada
+- **Subtítulo:** Organize sua pelada semanal
+- **Descrição curta:** Organize a pelada: presença, pagamentos, sorteio de times, ranking e chat.
+- **Texto promocional:** Chega de cobrar no grupo e de print de comprovante. Confirme quem vai, receba os comprovantes, sorteie times equilibrados e acompanhe os gols da galera.
+- **Palavras-chave:** pelada,futebol,futsal,society,racha,time,sorteio,pagamento,comprovante,pix,lista,ranking,gols
+- **Descrição:**
+
+```
+O Kickabout é o jeito mais fácil de organizar a pelada da semana com a galera.
+
+Chega de “quem vai?” no grupo e de print de comprovante perdido no meio da conversa. Tudo da pelada fica num lugar só.
+
+QUEM VAI JOGAR
+• Marque o jogo com data, horário, local, valor e vagas
+• Escolha o campo: futsal (5), 6, society (7), 8, 9 ou campo de 11
+• A galera confirma num toque; quem passar do limite vai para a lista de espera
+• Quando alguém desiste, o próximo da espera é avisado de que entrou
+
+PAGAMENTO SEM COBRANÇA CHATA
+• Mostre seu Pix, PayID ou conta direto no jogo
+• Cada jogador envia a foto do comprovante
+• O organizador confirma, recusa ou marca “pago em dinheiro”
+• Veja na hora quem pagou, quem está em análise e quem falta pagar
+
+SORTEIO DE TIMES
+• Sorteie de 2 a 6 times entre os confirmados (ou só quem pagou)
+• Times equilibrados pelo nível de cada jogador (só os organizadores veem)
+
+ESTATÍSTICAS E RANKING
+• Lance placar, gols, assistências e o craque do jogo
+• Ranking da temporada e geral: gols, assistências, G+A, vitórias e craques
+
+CHAT DO GRUPO
+• A resenha toda num lugar só, com opção de denunciar e bloquear
+
+NOTIFICAÇÕES
+• Jogo novo, times sorteados, pagamento confirmado, vaga liberada, resultado e lembrete para pagar antes do jogo
+
+Disponível em português, inglês e espanhol. Grupos privados, com código de convite.
+
+O Kickabout não processa pagamentos: os jogadores pagam direto ao organizador.
+```
+
+### Español
+
+- **Nombre:** Kickabout – Fútbol con Amigos
+- **Subtítulo:** Organiza tu partido semanal
+- **Descripción corta:** Organiza tu partido: asistencia, pagos, sorteo de equipos, ranking y chat.
+- **Texto promocional:** Basta de perseguir pagos en el grupo. Confirma quién juega, recibe comprobantes, sortea equipos parejos y lleva los goles de cada uno.
+- **Palabras clave:** futbol,futsal,fútbol 7,partido,equipo,sorteo,pago,comprobante,lista,ranking,goles,amigos,cancha
+- **Descripción:**
+
+```
+Kickabout es la forma más fácil de organizar el partido semanal con tus amigos.
+
+QUIÉN JUEGA
+• Programa partidos con fecha, hora, lugar, precio y cupos
+• Elige el formato: futsal (5), 6, fútbol 7, 8, 9 o fútbol 11
+• Los jugadores confirman en un toque; los que sobran pasan a lista de espera
+• Si alguien se baja, el siguiente recibe aviso de que entró
+
+PAGOS SIN PERSECUCIÓN
+• Muestra tus datos de pago en el partido
+• Cada jugador sube la foto del comprobante
+• El organizador aprueba, rechaza o marca pago en efectivo
+
+EQUIPOS PAREJOS
+• Sortea de 2 a 6 equipos, equilibrados según el nivel de cada jugador
+
+ESTADÍSTICAS Y RANKING
+• Marcador, goles, asistencias y mejor jugador
+• Ranking de la temporada e histórico
+
+CHAT DEL GRUPO con opciones para denunciar y bloquear.
+
+NOTIFICACIONES de partidos, equipos, pagos, cupos y resultados.
+
+Disponible en español, inglés y portugués. Grupos privados con código de invitación. Kickabout no procesa pagos.
+```
+
+---
+
+## Antes de clicar em "Enviar"
+
+- [ ] `website/contact.js` com o seu e-mail de verdade, e o site publicado (`firebase deploy`)
+- [ ] Pesquise "Kickabout" na App Store e no Google Play. Se o nome já existir, troque em `app.json` (`expo.name`) e em `appName` no `src/i18n.tsx`.
+- [ ] `npx eas-cli@latest init` rodado (sem o projectId não há notificações)
+- [ ] Credencial FCM enviada para o EAS (notificações no Android)
+- [ ] Testado no TestFlight e no teste fechado do Android em celulares reais: cadastro, entrar com código, confirmar presença, enviar comprovante (galeria), receber notificação, sortear times, chat, excluir conta
+- [ ] `scripts/seed-demo.js` rodado no projeto de produção, com a senha anotada nas informações de revisão
+
+## Atualizações futuras
+
+- Mudanças só de código JavaScript: `npx eas-cli@latest update` publica sem passar pela revisão. Configure com `eas update:configure`.
+- Mudanças nativas (novo módulo, ícone, permissões): nova build e novo envio. A versão sobe sozinha (`autoIncrement`).

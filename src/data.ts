@@ -63,17 +63,18 @@ export function useGroup(gid: string) {
 }
 
 export function useRsvps(gid: string, gameId: string | null) {
-  const [rsvps, setRsvps] = useState<Record<string, Rsvp>>({});
+  // guarda junto o jogo a que a lista pertence, para não mostrar a lista do jogo anterior
+  const [state, setState] = useState<{ key: string; rsvps: Record<string, Rsvp> }>({ key: '', rsvps: {} });
+  const key = `${gid}/${gameId}`;
   useEffect(() => {
-    setRsvps({});
     if (!gameId) return;
     return onSnapshot(collection(db, 'groups', gid, 'games', gameId, 'rsvps'), (q) => {
       const r: Record<string, Rsvp> = {};
       q.docs.forEach((d) => (r[d.id] = { ...(d.data() as Rsvp), uid: d.id }));
-      setRsvps(r);
+      setState({ key: `${gid}/${gameId}`, rsvps: r });
     });
   }, [gid, gameId]);
-  return rsvps;
+  return gameId && state.key === key ? state.rsvps : {};
 }
 
 export function useRatings(gid: string, isAdmin: boolean) {
@@ -101,6 +102,18 @@ export function useMessages(gid: string) {
   return msgs;
 }
 
+export function useMyPrefs(uid: string) {
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[] }>({});
+  useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
+  return prefs;
+}
+export const setBlocked = (uid: string, other: string, on: boolean) =>
+  setDoc(doc(db, 'users', uid), { blocked: on ? arrayUnion(other) : arrayRemove(other) }, { merge: true });
+export const deleteMessage = (gid: string, id: string) => deleteDoc(doc(db, 'groups', gid, 'messages', id));
+export const reportMessage = (gid: string, m: Message, by: string) =>
+  addDoc(collection(db, 'groups', gid, 'reports'), { msgId: m.id, text: m.text, reportedUid: m.uid, by, at: Date.now() });
+export const setNotifyChat = (uid: string, on: boolean) => setDoc(doc(db, 'users', uid), { notifyChat: on }, { merge: true });
+
 // ---------- escrita ----------
 
 export async function saveUserName(uid: string, name: string) {
@@ -120,6 +133,7 @@ export async function createGroup(uid: string, name: string, g: Partial<Group>) 
     spots: g.spots ?? 14,
     format: g.format ?? 7,
     ownerId: uid,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Sydney',
     admins: [uid],
     members: [uid],
     code,
@@ -175,7 +189,7 @@ export const deleteGame = (gid: string, gameId: string) => deleteDoc(doc(db, 'gr
 export async function setGoing(gid: string, gameId: string, uid: string, going: boolean, current?: Rsvp) {
   await setDoc(
     doc(db, 'groups', gid, 'games', gameId, 'rsvps', uid),
-    { going, at: going && current?.going ? current.at : Date.now(), status: current?.status ?? 'pending' },
+    { uid, going, at: going && current?.going ? current.at : Date.now(), status: current?.status ?? 'pending' },
     { merge: true },
   );
 }
@@ -188,7 +202,7 @@ export async function uploadReceipt(gid: string, gameId: string, uid: string, ur
   const url = await getDownloadURL(ref(storage, path));
   await setDoc(
     doc(db, 'groups', gid, 'games', gameId, 'rsvps', uid),
-    { receiptUrl: url, receiptPath: path, receiptAt: Date.now(), status: 'review' },
+    { uid, receiptUrl: url, receiptPath: path, receiptAt: Date.now(), status: 'review' },
     { merge: true },
   );
 }

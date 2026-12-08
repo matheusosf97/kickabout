@@ -231,6 +231,7 @@ function NewGame() {
     try {
       const id = await createGame(g.gid, {
         when: when.getTime(),
+        createdBy: g.me,
         price: Number(price.replace(',', '.')) || 0,
         spots: Math.max(2, Number(spots) || 14),
         format,

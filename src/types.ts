@@ -13,6 +13,7 @@ export interface Group {
   admins: string[];
   members: string[];
   code: string;
+  timeZone?: string;
 }
 
 export interface Member {
@@ -35,6 +36,8 @@ export interface Game {
   place: string;
   notes: string;
   createdAt: number;
+  createdBy?: string;
+  reminderSent?: boolean;
   teams?: string[][]; // uids por time
   teamCount?: number;
   scores?: number[]; // placar por time

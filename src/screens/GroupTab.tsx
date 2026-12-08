@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Linking, ScrollView, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { signOut, updateProfile } from 'firebase/auth';
-import { auth } from '../firebase';
-import { leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setRating, updateGroup } from '../data';
+import { updateProfile } from 'firebase/auth';
+import { logout } from '../push';
+import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
+import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setRating, updateGroup } from '../data';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
@@ -15,7 +16,8 @@ export function GroupTab() {
   const { t } = useI18n();
   const c = useColors();
   const toast = useToast();
-  const [name, setName] = useState(g.nameOf(g.me));
+  const [edited, setName] = useState<string | null>(null);
+  const name = edited ?? g.nameOf(g.me);
   const [f, setF] = useState({
     name: g.group.name,
     location: g.group.location,
@@ -26,8 +28,8 @@ export function GroupTab() {
     format: g.group.format ?? 7,
   });
   const [sure, setSure] = useState<string | null>(null);
+  const prefs = useMyPrefs(g.me);
 
-  useEffect(() => setName(g.nameOf(g.me)), [g.members]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (fn: () => Promise<unknown>, ok = t('saved')) => {
     try {
@@ -90,6 +92,21 @@ export function GroupTab() {
         <View style={{ marginTop: 18 }}>
           <LanguagePicker />
         </View>
+        <Row style={{ justifyContent: 'space-between', marginTop: 16 }}>
+          <P>{t('notifChat')}</P>
+          <Switch value={prefs.notifyChat !== false} onValueChange={(v) => setNotifyChat(g.me, v).catch(() => toast(t('saveError')))} trackColor={{ true: brand.green }} />
+        </Row>
+        {!!prefs.blocked?.length && (
+          <View style={{ marginTop: 16 }}>
+            <Text style={{ color: c.ink, fontWeight: '700', marginBottom: 6 }}>{t('blockedTitle')}</Text>
+            {prefs.blocked.map((u) => (
+              <Row key={u} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
+                <P>{g.nameOf(u)}</P>
+                <Btn small kind="ghost" title={t('unblock')} onPress={() => setBlocked(g.me, u, false).catch(() => toast(t('saveError')))} />
+              </Row>
+            ))}
+          </View>
+        )}
       </Card>
 
       {g.isAdmin && (
@@ -155,7 +172,9 @@ export function GroupTab() {
             onPress={() => (sure === 'leave' ? leaveGroup(g.gid, g.me).then(g.onExit, () => toast(t('saveError'))) : setSure('leave'))}
           />
         )}
-        <Btn kind="ghost" title={t('logout')} onPress={() => signOut(auth)} />
+        <Btn kind="ghost" title={t('logout')} onPress={logout} />
+        <Btn kind="ghost" small title={t('privacy')} onPress={() => Linking.openURL(PRIVACY_URL)} style={{ borderWidth: 0 }} />
+        <Btn kind="ghost" small title={t('terms')} onPress={() => Linking.openURL(TERMS_URL)} style={{ borderWidth: 0 }} />
       </Row>
     </ScrollView>
   );

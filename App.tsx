@@ -9,17 +9,34 @@ import { brand, Card, P, ToastProvider } from './src/ui';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { GroupsScreen } from './src/screens/GroupsScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
+import { onPushOpen, registerPush } from './src/push';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from './src/firebase';
 
 function Root() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [gid, setGid] = useState<string | null>(null);
+  const [tab, setTab] = useState<string | undefined>(undefined);
   const exit = useCallback(() => setGid(null), []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
   useEffect(() => {
     if (!user) setGid(null);
+    else registerPush(user.uid);
   }, [user]);
+  // idioma salvo no perfil para as notificações chegarem no idioma certo
+  useEffect(() => {
+    if (user) setDoc(doc(db, 'users', user.uid), { lang }, { merge: true }).catch(() => {});
+  }, [user, lang]);
+  useEffect(
+    () =>
+      onPushOpen(({ gid: g, tab: tb }) => {
+        setTab(tb);
+        setGid(g);
+      }),
+    [],
+  );
 
   if (!firebaseConfigured)
     return (
@@ -36,7 +53,7 @@ function Root() {
       </View>
     );
   if (!user) return <AuthScreen />;
-  if (gid) return <GroupScreen gid={gid} user={user} onExit={exit} />;
+  if (gid) return <GroupScreen key={gid + (tab ?? '')} gid={gid} user={user} onExit={exit} initialTab={tab} />;
   return <GroupsScreen user={user} onOpen={setGid} />;
 }
 

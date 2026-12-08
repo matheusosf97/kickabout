@@ -1,0 +1,217 @@
+// Notificações push do Kickabout (Cloud Functions do Firebase).
+// Enviadas pelo serviço de push da Expo, que entrega no iPhone (APNs) e no Android (FCM).
+
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { setGlobalOptions } = require('firebase-functions/v2');
+const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const logger = require('firebase-functions/logger');
+const { text, formatDate, promotedAfterDrop, sameTeams, chunk } = require('./lib');
+
+initializeApp();
+const db = getFirestore();
+setGlobalOptions({ region: 'australia-southeast1', maxInstances: 5 });
+
+const PUSH_URL = process.env.EXPO_PUSH_URL || 'https://exp.host/--/api/v2/push/send';
+
+async function getUsers(uids) {
+  const unique = [...new Set(uids)].filter(Boolean);
+  if (!unique.length) return [];
+  const snaps = await db.getAll(...unique.map((u) => db.doc(`users/${u}`)));
+  return snaps.filter((s) => s.exists).map((s) => ({ uid: s.id, ...s.data() }));
+}
+
+// recipients: [{uid, ...userDoc}], build: (user) => {title, body}
+async function send(recipients, build, data) {
+  const messages = [];
+  const owner = [];
+  for (const u of recipients) {
+    for (const token of u.pushTokens || []) {
+      const { title, body } = build(u);
+      messages.push({ to: token, title, body, data, sound: 'default', channelId: 'default' });
+      owner.push({ uid: u.uid, token });
+    }
+  }
+  if (!messages.length) return 0;
+  let i = 0;
+  for (const part of chunk(messages, 100)) {
+    try {
+      const res = await fetch(PUSH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(part),
+      });
+      const json = await res.json().catch(() => ({}));
+      const tickets = json.data || [];
+      // remove tokens de celulares que desinstalaram o app
+      await Promise.all(
+        tickets.map((tk, j) => {
+          const o = owner[i + j];
+          if (tk && tk.status === 'error' && tk.details && tk.details.error === 'DeviceNotRegistered' && o) {
+            return db.doc(`users/${o.uid}`).update({ pushTokens: FieldValue.arrayRemove(o.token) }).catch(() => {});
+          }
+          return null;
+        }),
+      );
+    } catch (e) {
+      logger.error('push failed', e);
+    }
+    i += part.length;
+  }
+  return messages.length;
+}
+
+async function getGroup(gid) {
+  const s = await db.doc(`groups/${gid}`).get();
+  return s.exists ? { id: s.id, ...s.data() } : null;
+}
+
+// 1) Jogo novo -> todos do grupo (menos quem criou)
+exports.onGameCreated = onDocumentCreated('groups/{gid}/games/{gameId}', async (event) => {
+  const game = event.data && event.data.data();
+  if (!game) return;
+  const group = await getGroup(event.params.gid);
+  if (!group) return;
+  const users = await getUsers((group.members || []).filter((u) => u !== game.createdBy));
+  await send(
+    users,
+    (u) => ({ title: group.name, body: text('newGame', u.lang, { date: formatDate(game.when, u.lang, group.timeZone) }) }),
+    { gid: group.id, gameId: event.params.gameId, tab: 'game' },
+  );
+});
+
+// 2) Times sorteados / resultado lançado -> jogadores do jogo
+exports.onGameUpdated = onDocumentUpdated('groups/{gid}/games/{gameId}', async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  const group = await getGroup(event.params.gid);
+  if (!group) return;
+  const players = (after.teams || []).flatMap((t) => (t && t.players) || []);
+  const data = { gid: group.id, gameId: event.params.gameId, tab: 'teams' };
+
+  if (after.teams && after.teams.length && !sameTeams(before.teams, after.teams)) {
+    const users = await getUsers(players);
+    await send(users, (u) => ({ title: group.name, body: text('teamsOut', u.lang, { date: formatDate(after.when, u.lang, group.timeZone) }) }), data);
+  } else if (after.stats && !before.stats) {
+    const users = await getUsers(players);
+    await send(users, (u) => ({ title: group.name, body: text('resultIn', u.lang, { date: formatDate(after.when, u.lang, group.timeZone) }) }), {
+      ...data,
+      tab: 'ranking',
+    });
+  }
+});
+
+// 3) Presença / pagamento
+exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{uid}', async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after) return;
+  const { gid, gameId, uid } = event.params;
+  const [group, gameSnap] = await Promise.all([getGroup(gid), db.doc(`groups/${gid}/games/${gameId}`).get()]);
+  if (!group || !gameSnap.exists) return;
+  const game = gameSnap.data();
+  const data = { gid, gameId, tab: 'game' };
+  const date = (u) => formatDate(game.when, u.lang, group.timeZone);
+  const prev = before ? before.status : null;
+
+  // comprovante enviado -> organizadores
+  if (after.status === 'review' && after.receiptAt && (!before || before.receiptAt !== after.receiptAt)) {
+    const member = await db.doc(`groups/${gid}/members/${uid}`).get();
+    const name = (member.exists && member.data().name) || '?';
+    const admins = await getUsers((group.admins || []).filter((a) => a !== uid));
+    await send(admins, (u) => ({ title: group.name, body: text('receiptSent', u.lang, { name }) }), data);
+  }
+  // pago / recusado -> o jogador
+  if (prev !== after.status && (after.status === 'paid' || after.status === 'rejected') && after.reviewedBy !== uid) {
+    const users = await getUsers([uid]);
+    await send(users, (u) => ({ title: group.name, body: text(after.status, u.lang, { date: date(u) }) }), data);
+  }
+  // saiu da lista -> avisa quem saiu da espera
+  if (before && before.going && !after.going) {
+    const q = await db.collection(`groups/${gid}/games/${gameId}/rsvps`).where('going', '==', true).get();
+    const goingAfter = q.docs.map((d) => ({ uid: d.id, at: d.data().at })).sort((a, b) => a.at - b.at);
+    const promoted = promotedAfterDrop({ uid, at: before.at }, goingAfter, game.spots || 14);
+    if (promoted) {
+      const users = await getUsers([promoted]);
+      await send(users, (u) => ({ title: group.name, body: text('spotOpened', u.lang, { date: date(u) }) }), data);
+    }
+  }
+});
+
+// 4) Chat -> todos do grupo, menos quem mandou e quem desligou o aviso do chat
+exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', async (event) => {
+  const m = event.data && event.data.data();
+  if (!m) return;
+  const group = await getGroup(event.params.gid);
+  if (!group) return;
+  const member = await db.doc(`groups/${group.id}/members/${m.uid}`).get();
+  const name = (member.exists && member.data().name) || m.name || '';
+  const users = (await getUsers((group.members || []).filter((u) => u !== m.uid))).filter((u) => u.notifyChat !== false);
+  const body = String(m.text || '').slice(0, 140);
+  await send(users, () => ({ title: `${group.name} · ${name}`, body }), { gid: group.id, tab: 'chat' });
+});
+
+// 4b) Mensagem denunciada -> organizadores do grupo
+exports.onReportCreated = onDocumentCreated('groups/{gid}/reports/{reportId}', async (event) => {
+  const group = await getGroup(event.params.gid);
+  if (!group) return;
+  const admins = await getUsers(group.admins || []);
+  await send(admins, (u) => ({ title: group.name, body: text('reported', u.lang) }), { gid: group.id, tab: 'chat' });
+  logger.warn('message reported', { gid: group.id, report: event.data && event.data.data() });
+});
+
+// 5) Lembrete ~24h antes para quem confirmou e ainda não pagou
+exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: 'Australia/Sydney' }, async () => {
+  const now = Date.now();
+  const q = await db.collectionGroup('games').where('when', '>=', now).where('when', '<=', now + 24 * 3600 * 1000).get();
+  for (const g of q.docs) {
+    const game = g.data();
+    if (game.reminderSent) continue;
+    const gid = g.ref.parent.parent.id;
+    const group = await getGroup(gid);
+    if (!group) continue;
+    const rs = await g.ref.collection('rsvps').where('going', '==', true).get();
+    const unpaid = rs.docs
+      .map((d) => ({ uid: d.id, ...d.data() }))
+      .sort((a, b) => a.at - b.at)
+      .slice(0, game.spots || 14)
+      .filter((r) => r.status === 'pending' || r.status === 'rejected')
+      .map((r) => r.uid);
+    const users = await getUsers(unpaid);
+    await send(users, (u) => ({ title: group.name, body: text('reminder', u.lang, { date: formatDate(game.when, u.lang, group.timeZone) }) }), {
+      gid,
+      gameId: g.id,
+      tab: 'game',
+    });
+    await g.ref.update({ reminderSent: true });
+  }
+});
+
+// 6) Conta excluída -> apaga comprovantes, mensagens do chat, presenças e o perfil da pessoa.
+//    O histórico de jogos (placar, gols) continua, mas sem o nome dela.
+const functionsV1 = require('firebase-functions/v1');
+const { getStorage } = require('firebase-admin/storage');
+exports.onAccountDeleted = functionsV1
+  .region('australia-southeast1')
+  .auth.user()
+  .onDelete(async (user) => {
+    const uid = user.uid;
+    const bucket = getStorage().bucket();
+    const [files] = await bucket.getFiles({ prefix: 'receipts/' }).catch(() => [[]]);
+    await Promise.all(files.filter((f) => f.name.split('/').pop().startsWith(uid + '-')).map((f) => f.delete().catch(() => {})));
+
+    const msgs = await db.collectionGroup('messages').where('uid', '==', uid).get();
+    const rsvps = await db.collectionGroup('rsvps').where('uid', '==', uid).get();
+    const groups = await db.collection('groups').where('members', 'array-contains', uid).get();
+    const writer = db.bulkWriter();
+    msgs.docs.forEach((d) => writer.delete(d.ref));
+    rsvps.docs.forEach((d) => writer.delete(d.ref));
+    groups.docs.forEach((g) => {
+      if (g.data().ownerId !== uid) writer.update(g.ref, { members: FieldValue.arrayRemove(uid), admins: FieldValue.arrayRemove(uid) });
+      writer.delete(g.ref.collection('members').doc(uid));
+    });
+    writer.delete(db.doc(`users/${uid}`));
+    await writer.close();
+    logger.info('account data deleted', { uid, receipts: files.length, messages: msgs.size, rsvps: rsvps.size });
+  });

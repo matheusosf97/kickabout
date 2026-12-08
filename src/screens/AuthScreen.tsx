@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { auth } from '../firebase';
+import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
 import { saveUserName } from '../data';
 import { useI18n } from '../i18n';
 import { Btn, Card, Field, H1, P, useColors, useToast, brand } from '../ui';
@@ -65,9 +65,21 @@ export function AuthScreen() {
               style={{ marginTop: 16 }}
             />
             <Btn title={mode === 'login' ? t('noAccount') : t('haveAccount')} kind="ghost" onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ marginTop: 10, borderWidth: 0 }} />
+            {mode === 'signup' && (
+              <Text style={{ color: c.mut, fontSize: 13, marginTop: 10 }}>
+                {t('agreeTerms')}{' '}
+                <Text style={{ color: brand.green, fontWeight: '700' }} onPress={() => Linking.openURL(TERMS_URL)}>
+                  {t('terms')}
+                </Text>
+              </Text>
+            )}
             {mode === 'login' && <Btn title={t('forgot')} kind="ghost" small onPress={reset} style={{ borderWidth: 0 }} />}
           </Card>
           <LanguagePicker />
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            <Btn title={t('privacy')} kind="ghost" small onPress={() => Linking.openURL(PRIVACY_URL)} style={{ borderWidth: 0 }} />
+            <Btn title={t('terms')} kind="ghost" small onPress={() => Linking.openURL(TERMS_URL)} style={{ borderWidth: 0 }} />
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

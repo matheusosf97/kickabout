@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { drawTeams, teamStrength } from '../draw';
 import { updateGame, useRsvps } from '../data';
@@ -17,7 +17,7 @@ export function TeamsTab() {
   const toast = useToast();
   const game = g.games.find((x) => x.id === g.selId) ?? null;
   const rsvps = useRsvps(g.gid, game?.id ?? null);
-  const [count, setCount] = useState(2);
+  const [chosenCount, setCount] = useState<number | null>(null);
   const [onlyPaid, setOnlyPaid] = useState(false);
   const [balanced, setBalanced] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -29,10 +29,8 @@ export function TeamsTab() {
   const pool = going.filter((r) => !onlyPaid || r.status === 'paid');
   const fmt = game?.format ?? g.group.format;
   // sugere quantos times cabem: ex. 14 jogadores no campo de 7 = 2 times; 15 no futsal (5) = 3 times
-  useEffect(() => {
-    if (fmt && pool.length) setCount(Math.min(6, Math.max(2, Math.floor(pool.length / fmt))));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fmt, pool.length]);
+  const suggested = fmt && pool.length ? Math.min(6, Math.max(2, Math.floor(pool.length / fmt))) : 2;
+  const count = chosenCount ?? suggested;
 
   const draw = async () => {
     if (!game || pool.length < 2) return toast(t('notEnough'));
@@ -119,7 +117,7 @@ export function TeamsTab() {
             </View>
           )}
 
-          {g.isAdmin && !!game.teams?.length && <ResultEditor key={game.id} />}
+          {g.isAdmin && !!game.teams?.length && <ResultEditor key={game.id + JSON.stringify(game.teams)} />}
         </>
       )}
     </ScrollView>
@@ -138,10 +136,6 @@ function ResultEditor() {
   const [mvp, setMvp] = useState<string | undefined>(game.mvp);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setScores(teams.map((_, i) => game.scores?.[i] ?? 0));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teams.length]);
 
   const st = (u: string) => stats[u] ?? { goals: 0, assists: 0 };
   const setSt = (u: string, k: keyof PlayerStat, v: number) => setStats({ ...stats, [u]: { ...st(u), [k]: v } });

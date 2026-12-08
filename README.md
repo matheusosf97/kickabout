@@ -12,12 +12,16 @@ App para iPhone e Android, feito com Expo (React Native) e Firebase.
 - **Comprovantes:** o jogador envia a foto do comprovante. O organizador abre, confirma ou recusa, ou marca "pago em dinheiro". O jogador nunca consegue se marcar como pago sozinho.
 - **Sorteio de times:** escolha de 2 a 6 times, se entram só os que pagaram, e se o sorteio deve equilibrar pelo nível (1 a 5) de cada jogador. Só os organizadores veem os níveis.
 - **Resultado e ranking:** depois do jogo, o organizador lança o placar, os gols, as assistências e o craque do jogo. O ranking mostra gols, assistências, G+A, vitórias, craques e jogos, por temporada ou no histórico geral.
-- **Chat** do grupo em tempo real.
+- **Chat** do grupo em tempo real. Segurando uma mensagem dá para denunciar, bloquear quem mandou ou apagar.
+- **Notificações:** jogo novo, times sorteados, comprovante recebido (para o organizador), pagamento confirmado ou recusado, vaga liberada na lista de espera, resultado lançado, mensagens do chat e lembrete de pagamento 24h antes do jogo. Chegam no idioma de cada pessoa, e o aviso do chat pode ser desligado.
+- **Conta:** excluir a conta apaga login, perfil, comprovantes, mensagens e presenças (função no servidor).
 - **Organizadores:** o dono do grupo pode transformar outros jogadores em organizadores.
 
 ---
 
-## 1. Criar o Firebase (grátis)
+> **Para publicar nas lojas, siga o [STORE.md](STORE.md)**: lá estão o passo a passo, os textos das lojas em 3 idiomas, os prints e as respostas dos formulários de privacidade.
+
+## 1. Criar o Firebase
 
 1. Entre em <https://console.firebase.google.com> e clique em **Adicionar projeto**.
 2. Ative o **Authentication** e, em *Sign-in method*, ligue **E-mail/senha**.
@@ -30,7 +34,8 @@ App para iPhone e Android, feito com Expo (React Native) e Firebase.
    npm i -g firebase-tools
    firebase login
    firebase use --add          # escolha o projeto
-   firebase deploy --only firestore:rules,storage
+   (cd functions && npm install)
+   firebase deploy            # regras, índices, funções (notificações) e o site
    ```
 
 > O Storage pode exigir o plano **Blaze** (pago conforme o uso). Para um grupo de pelada, o uso fica dentro da cota gratuita: na prática, custo zero. Vale colocar um alerta de orçamento de US$1 no Google Cloud.
@@ -76,7 +81,7 @@ Não precisa ter Mac: o EAS compila na nuvem.
 ## 4. Testar localmente com o emulador do Firebase
 
 ```bash
-firebase emulators:start --only auth,firestore,storage --project demo-pelada
+firebase emulators:start --only auth,firestore,storage,functions --project demo-pelada
 EXPO_PUBLIC_USE_EMULATORS=1 EXPO_PUBLIC_FIREBASE_API_KEY=demo EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-pelada \
 EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-pelada.appspot.com npx expo start --web
 ```
@@ -89,14 +94,18 @@ src/firebase.ts          conexão com o Firebase
 src/i18n.tsx             traduções PT / EN / ES
 src/data.ts              leitura e escrita no banco
 src/draw.ts              algoritmo do sorteio equilibrado
+src/push.ts              notificações no celular (permissão, token, abrir ao tocar)
 src/screens/             telas (Jogo, Times, Ranking, Chat, Grupo…)
 firestore.rules          quem pode ler e escrever o quê
 storage.rules            regras dos comprovantes
+functions/               servidor: notificações, lembrete de pagamento, limpeza ao excluir conta
+website/                 site: suporte, privacidade, termos, exclusão de conta (Firebase Hosting)
+store-assets/            prints e imagens das lojas
+scripts/seed-demo.js     cria a conta e o grupo de demonstração para os revisores
+STORE.md                 guia de publicação e textos das lojas
 ```
+
+Testes das funções: `cd functions && npm test`.
 
 Para adicionar um idioma, copie o bloco `es` em `src/i18n.tsx`, traduza e inclua o novo idioma em `LANGS`.
 
-## Próximos passos sugeridos antes de publicar
-
-- Uma **política de privacidade** (pode ser uma página simples).
-- **Notificações push** quando sair jogo novo ou um comprovante for aprovado (expo-notifications).

@@ -14,9 +14,9 @@ service cloud.firestore {
     function isAdmin(gid) { return signedIn() && me() in grp(gid).admins; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
+    // perfil + tokens de notificação: só a própria pessoa lê e escreve
     match /users/{uid} {
-      allow read: if signedIn();
-      allow write: if signedIn() && me() == uid;
+      allow read, write: if signedIn() && me() == uid;
     }
 
     // código de convite -> id do grupo
@@ -76,15 +76,23 @@ service cloud.firestore {
         match /rsvps/{uid} {
           allow read: if isMember(gid);
           allow create: if isAdmin(gid) || (isMember(gid) && me() == uid
+            && request.resource.data.uid == uid
             && request.resource.data.status in ['pending', 'review']);
           allow update: if isAdmin(gid) || (isMember(gid) && me() == uid
-            && changed().hasOnly(['going', 'at', 'status', 'receiptUrl', 'receiptPath', 'receiptAt'])
+            && changed().hasOnly(['uid', 'going', 'at', 'status', 'receiptUrl', 'receiptPath', 'receiptAt'])
+            && request.resource.data.get('uid', uid) == uid
             && (request.resource.data.status == resource.data.status
               || (request.resource.data.status == 'review'
                 && resource.data.status != 'paid'
                 && changed().hasAll(['receiptAt']))));
           allow delete: if isAdmin(gid);
         }
+      }
+
+      // denúncias de mensagens: qualquer membro cria, só organizadores leem e apagam
+      match /reports/{reportId} {
+        allow create: if isMember(gid) && request.resource.data.by == me();
+        allow read, delete: if isAdmin(gid);
       }
 
       match /messages/{msgId} {

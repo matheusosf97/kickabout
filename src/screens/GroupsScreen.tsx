@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { signOut, User } from 'firebase/auth';
-import { auth } from '../firebase';
+import { User } from 'firebase/auth';
+import { logout } from '../push';
 import { createGroup, deleteAccount, joinGroup, useMyGroups } from '../data';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
@@ -131,7 +131,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
         <Card>
           <LanguagePicker />
           <Row style={{ marginTop: 16 }}>
-            <Btn title={t('logout')} kind="ghost" small onPress={() => signOut(auth)} />
+            <Btn title={t('logout')} kind="ghost" small onPress={logout} />
             <Btn
               title={sureDel ? t('deleteAccountConfirm') : t('deleteAccount')}
               kind="danger"

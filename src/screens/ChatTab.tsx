@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
-import { sendMessage, useMessages } from '../data';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { deleteMessage, reportMessage, sendMessage, setBlocked, useMessages, useMyPrefs } from '../data';
+import type { Message } from '../types';
 import { useI18n } from '../i18n';
-import { Btn, P, useColors, useToast, brand } from '../ui';
+import { Btn, Card, H2, P, useColors, useToast, brand } from '../ui';
 import { useG } from './GroupScreen';
 
 export function ChatTab() {
@@ -10,8 +11,22 @@ export function ChatTab() {
   const { t, locale } = useI18n();
   const c = useColors();
   const toast = useToast();
-  const msgs = useMessages(g.gid);
+  const all = useMessages(g.gid);
+  const prefs = useMyPrefs(g.me);
+  const blocked = prefs.blocked ?? [];
+  const msgs = all.filter((m) => !blocked.includes(m.uid));
   const [text, setText] = useState('');
+  const [sel, setSel] = useState<Message | null>(null);
+
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    setSel(null);
+    try {
+      await fn();
+      if (ok) toast(ok);
+    } catch {
+      toast(t('saveError'));
+    }
+  };
 
   const send = async () => {
     const v = text.trim();
@@ -40,7 +55,10 @@ export function ChatTab() {
         renderItem={({ item: m }) => {
           const mine = m.uid === g.me;
           return (
-            <View
+            <Pressable
+              onLongPress={() => setSel(m)}
+              delayLongPress={350}
+              accessibilityHint={t('holdHint')}
               style={{
                 alignSelf: mine ? 'flex-end' : 'flex-start',
                 maxWidth: '82%',
@@ -57,10 +75,27 @@ export function ChatTab() {
                 {new Date(m.at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
               </Text>
               <Text style={{ color: mine ? '#fff' : c.ink, fontSize: 16 }}>{m.text}</Text>
-            </View>
+            </Pressable>
           );
         }}
       />
+      <Text style={{ color: c.mut, fontSize: 12, textAlign: 'center', paddingBottom: 4 }}>{t('holdHint')}</Text>
+      <Modal visible={!!sel} transparent animationType="fade" onRequestClose={() => setSel(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end', padding: 16 }} onPress={() => setSel(null)}>
+          {sel && (
+            <Card style={{ gap: 8 }}>
+              <H2>{t('msgOptions')}</H2>
+              <P muted>“{sel.text.slice(0, 120)}”</P>
+              {sel.uid !== g.me && <Btn kind="ghost" title={t('report')} onPress={() => act(() => reportMessage(g.gid, sel, g.me), t('reported'))} />}
+              {sel.uid !== g.me && (
+                <Btn kind="ghost" title={t('blockUser', { name: g.nameOf(sel.uid) })} onPress={() => act(() => setBlocked(g.me, sel.uid, true), t('blocked'))} />
+              )}
+              {(sel.uid === g.me || g.isAdmin) && <Btn kind="danger" title={t('deleteMsg')} onPress={() => act(() => deleteMessage(g.gid, sel.id))} />}
+              <Btn kind="ghost" title={t('cancel')} onPress={() => setSel(null)} style={{ borderWidth: 0 }} />
+            </Card>
+          )}
+        </Pressable>
+      </Modal>
       <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.card }}>
         <TextInput
           value={text}

@@ -168,7 +168,7 @@ export function Stepper({ value, onChange, min = 0, max = 99 }: { value: number;
 const ToastCtx = createContext<(msg: string) => void>(() => {});
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [msg, setMsg] = useState('');
-  const op = useRef(new Animated.Value(0)).current;
+  const [op] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = (m: string) => {
     setMsg(m);

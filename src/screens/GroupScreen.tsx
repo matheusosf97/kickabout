@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
@@ -44,22 +44,21 @@ export function startOfToday() {
   return d.getTime();
 }
 
-export function GroupScreen({ gid, user, onExit }: { gid: string; user: User; onExit: () => void }) {
+export function GroupScreen({ gid, user, onExit, initialTab }: { gid: string; user: User; onExit: () => void; initialTab?: string }) {
   const { t } = useI18n();
   const c = useColors();
   const ins = useSafeAreaInsets();
   const { group, members, games } = useGroup(gid);
   const isAdmin = !!group?.admins?.includes(user.uid);
   const ratings = useRatings(gid, isAdmin);
-  const [tab, setTab] = useState('game');
-  const [selId, setSelId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (selId && games.find((g) => g.id === selId)) return;
+  const [tab, setTab] = useState(initialTab && TABS.some((x) => x.k === initialTab) ? initialTab : 'game');
+  const [chosen, setSelId] = useState<string | null>(null);
+  // jogo selecionado: o escolhido, ou o próximo jogo, ou o último que houve
+  const selId = useMemo(() => {
+    if (chosen && games.some((g) => g.id === chosen)) return chosen;
     const today = startOfToday();
-    const next = games.find((g) => g.when >= today) ?? games[games.length - 1];
-    setSelId(next?.id ?? null);
-  }, [games, selId]);
+    return (games.find((g) => g.when >= today) ?? games[games.length - 1])?.id ?? null;
+  }, [games, chosen]);
 
   const value = useMemo<Ctx | null>(
     () =>

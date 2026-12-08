@@ -1,0 +1,45 @@
+// Cria o grupo de demonstração para os revisores da Apple/Google (e para prints).
+// Uso:  node scripts/seed-demo.js SEU_PROJECT_ID SENHA_DO_REVISOR
+// Precisa de credencial de admin: `gcloud auth application-default login`
+// ou GOOGLE_APPLICATION_CREDENTIALS apontando para uma chave de conta de serviço.
+// Rode de novo perto do envio para a revisão: ele recria o próximo jogo para a semana seguinte.
+const path=require('path');const P=path.join(__dirname,'../functions/node_modules/firebase-admin/lib/');
+const {initializeApp}=require(P+'app/index.js');const {getFirestore}=require(P+'firestore/index.js');const {getAuth}=require(P+'auth/index.js');
+const projectId=process.argv[2]||process.env.GCLOUD_PROJECT||'demo-pelada';
+const reviewerPassword=process.argv[3]||'demo1234';
+initializeApp({projectId});const db=getFirestore(),auth=getAuth();
+const names=['Matheus','Lucas Silva','Jack Wilson','Rafa','Liam Murphy','Diego','Noah Chen','Tiago','Ethan Brown','Joel','Carlos','Ben Taylor','Sam Patel','Bruno','Kai'];
+const uid=i=>'demo-p'+i;
+const email=i=>i===0?'review@example.com':`demo-p${i}@example.com`;
+async function upsertUser(i){const props={email:email(i),password:i===0?reviewerPassword:require('crypto').randomBytes(12).toString('hex'),displayName:names[i]};
+ try{await auth.updateUser(uid(i),props)}catch{await auth.createUser({uid:uid(i),...props})}}
+async function clear(gid){for(const sub of ['members','messages','private','reports']){const q=await db.collection(`groups/${gid}/${sub}`).get();for(const d of q.docs)await d.ref.delete()}
+ const gs=await db.collection(`groups/${gid}/games`).get();for(const g of gs.docs){const r=await g.ref.collection('rsvps').get();for(const d of r.docs)await d.ref.delete();await g.ref.delete()}}
+const seed=async()=>{
+ for(let i=0;i<names.length;i++){await upsertUser(i);await db.doc('users/'+uid(i)).set({name:names[i]},{merge:true})}
+ const gid='demo-group';await clear(gid);await clear('demo-group-2');const members=names.map((_,i)=>uid(i));
+ await db.doc('groups/'+gid).set({name:'Thursday Kickabout',location:'Bondi Futsal Centre',payInfo:'PayID: 0412 345 678 (Matheus)',currency:'AUD',price:15,spots:14,format:7,ownerId:uid(0),admins:[uid(0),uid(3)],members,code:'DEMO01',timeZone:'Australia/Sydney'});
+ await db.doc('groups/demo-group-2').set({name:'Sunday 11-a-side',location:'Centennial Park',payInfo:'',currency:'AUD',price:10,spots:22,format:11,ownerId:uid(0),admins:[uid(0)],members:[uid(0),uid(1),uid(2),uid(4)],code:'DEMO02'});
+ for(let i=0;i<names.length;i++)await db.doc(`groups/${gid}/members/${uid(i)}`).set({name:names[i],joinedAt:i});
+ const ratings={};members.forEach((u,i)=>ratings[u]=[4,4,3,5,3,4,2,3,4,3,5,2,3,4,3][i]);await db.doc(`groups/${gid}/private/ratings`).set(ratings);
+ const day=24*3600e3;const base=new Date();base.setHours(19,30,0,0);
+ const next=new Date(base.getTime()+((4-base.getDay()+7)%7||7)*day).getTime();
+ // past games with results
+ const past=[3,2,1].map(k=>next-k*7*day);
+ const statsSets=[[[1,3,1],[2,1,2],[3,2,0],[5,1,1],[10,2,1],[13,1,0]],[[3,2,1],[1,1,0],[10,1,2],[5,0,2],[7,1,0],[2,2,1]],[[3,1,2],[10,2,0],[1,1,1],[13,2,1],[4,1,0],[0,1,2]]];
+ for(let k=0;k<3;k++){const players=members.slice(0,14);const t1=players.filter((_,i)=>i%2==0),t2=players.filter((_,i)=>i%2==1);
+  const stats={};players.forEach(u=>stats[u]={goals:0,assists:0});statsSets[k].forEach(([i,g,a])=>stats[uid(i)]={goals:g,assists:a});
+  const ref=await db.collection(`groups/${gid}/games`).add({when:past[k],price:15,spots:14,format:7,place:'',notes:'',createdAt:1,createdBy:uid(0),teams:[{players:t1},{players:t2}],scores:[[6,4],[3,5],[7,7]][k],stats,mvp:uid([1,3,10][k])});
+  for(const u of players)await ref.collection('rsvps').doc(u).set({uid:u,going:true,at:1,status:'paid'});}
+ const g=await db.collection(`groups/${gid}/games`).add({when:next,price:15,spots:14,format:7,place:'',notes:'Bring a light and a dark shirt',createdAt:2,createdBy:uid(0)});
+ const st=['paid','review','paid','paid','review','paid','pending','paid','paid','review','paid','pending','paid','paid','pending'];
+ for(let i=0;i<15;i++){const r={uid:uid(i),going:true,at:100+i,status:st[i]};if(st[i]==='review'||st[i]==='paid')Object.assign(r,{receiptUrl:'data:image/png;base64,iVBORw0KGgo=',receiptPath:'x.png',receiptAt:200+i});await g.collection('rsvps').doc(uid(i)).set(r)}
+ const ord=[0,3,10,1,2,5,4,7,8,13,12,9,6,11];
+ await g.update({teams:[{players:ord.filter((_,i)=>i%2==0).map(uid)},{players:ord.filter((_,i)=>i%2==1).map(uid)}],scores:[0,0]});
+ const chat=[[2,"Who's bringing the ball this week?"],[0,'I got it 👍 and the bibs'],[3,'Teams are out, good luck lads'],[5,'Team 2 is stacked 😂'],[10,"Running 10 min late, don't start without me"],[1,'Paid! Receipt is in the app'],[4,'Same, see you Thursday']];
+ for(let i=0;i<chat.length;i++)await db.collection(`groups/${gid}/messages`).add({uid:uid(chat[i][0]),name:names[chat[i][0]],text:chat[i][1],at:Date.now()-(chat.length-i)*600e3});
+};
+// códigos de convite
+const codes=async()=>{await db.doc('codes/DEMO01').set({gid:'demo-group'});await db.doc('codes/DEMO02').set({gid:'demo-group-2'})};
+if(require.main===module){seed().then(codes).then(()=>{console.log(`Pronto. Login do revisor: review@example.com / ${reviewerPassword}`);process.exit(0)}).catch(e=>{console.error(e);process.exit(1)})}
+module.exports=seed;

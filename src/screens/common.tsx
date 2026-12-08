@@ -50,8 +50,8 @@ export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
   const { nameOf } = useG();
   const slots = Array.from({ length: spots }, (_, i) => players[i] ?? null);
   const half = Math.ceil(spots / 2);
-  const side = (arr: (Rsvp | null)[]) => (
-    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 8, padding: 10 }}>
+  const side = (arr: (Rsvp | null)[], left: boolean) => (
+    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 8, paddingVertical: 14, paddingLeft: left ? 14 : 42, paddingRight: left ? 42 : 14 }}>
       {arr.map((p, i) =>
         p ? (
           <View key={i} style={{ alignItems: 'center' }}>
@@ -60,7 +60,7 @@ export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
                 borderRadius: 20,
                 borderWidth: 2,
                 borderColor: '#fff',
-                backgroundColor: p.status === 'paid' ? '#fff' : p.status === 'review' ? brand.orange : 'transparent',
+                backgroundColor: p.status === 'paid' ? '#fff' : p.status === 'review' ? brand.orange : brand.greenDark,
               }}
             >
               {p.status === 'paid' ? (
@@ -75,7 +75,7 @@ export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
             </View>
           </View>
         ) : (
-          <View key={i} style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: '#ffffff55', borderStyle: 'dashed' }} />
+          <View key={i} style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: '#ffffff55', borderStyle: 'dashed', backgroundColor: brand.greenDark }} />
         ),
       )}
     </View>
@@ -86,8 +86,8 @@ export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
       <View style={{ position: 'absolute', top: 10, bottom: 10, left: '50%', width: 2, backgroundColor: '#ffffffaa' }} />
       <View style={{ position: 'absolute', top: '50%', left: '50%', width: 70, height: 70, marginLeft: -34, marginTop: -35, borderRadius: 35, borderWidth: 2, borderColor: '#ffffffaa' }} />
       <View style={{ flexDirection: 'row', flex: 1, minHeight: 190 }}>
-        {side(slots.filter((_, i) => i % 2 === 0).slice(0, half))}
-        {side(slots.filter((_, i) => i % 2 === 1))}
+        {side(slots.filter((_, i) => i % 2 === 0).slice(0, half), true)}
+        {side(slots.filter((_, i) => i % 2 === 1), false)}
       </View>
     </View>
   );
