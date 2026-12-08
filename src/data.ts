@@ -19,7 +19,7 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { deleteUser, User } from 'firebase/auth';
 import { db, storage } from './firebase';
-import type { Game, Group, Member, Message, Rsvp, PayStatus } from './types';
+import type { Contrib, Expense, Game, Group, Member, Message, Rsvp, PayStatus } from './types';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -227,3 +227,90 @@ export async function deleteAccount(user: User, groups: Group[]) {
   await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
   await deleteUser(user);
 }
+
+// ---------- caixa: compras divididas e vaquinhas ----------
+
+export function useExpenses(gid: string) {
+  const [list, setList] = useState<Expense[] | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, 'groups', gid, 'expenses'), orderBy('at', 'desc'), limit(50)),
+        (q) => setList(q.docs.map((d) => ({ ...(d.data() as Expense), id: d.id }))),
+        () => setList([]),
+      ),
+    [gid],
+  );
+  return list;
+}
+
+export function useContribs(gid: string, eid: string) {
+  const [map, setMap] = useState<Record<string, Contrib>>({});
+  useEffect(
+    () =>
+      onSnapshot(collection(db, 'groups', gid, 'expenses', eid, 'contribs'), (q) => {
+        const m: Record<string, Contrib> = {};
+        q.docs.forEach((d) => (m[d.id] = { ...(d.data() as Contrib), uid: d.id }));
+        setMap(m);
+      }),
+    [gid, eid],
+  );
+  return map;
+}
+
+// parte de cada um numa compra dividida (arredonda para cima nos centavos)
+export const shareOf = (e: Expense) => (e.participants?.length ? Math.ceil((e.total * 100) / e.participants.length) / 100 : 0);
+
+async function uploadTo(folder: string, uid: string, uri: string, mime: string) {
+  const blob = await (await fetch(uri)).blob();
+  const ext = mime.includes('png') ? 'png' : mime.includes('pdf') ? 'pdf' : 'jpg';
+  const path = `${folder}/${uid}-${Date.now()}.${ext}`;
+  await uploadBytes(ref(storage, path), blob, { contentType: mime });
+  return { url: await getDownloadURL(ref(storage, path)), path };
+}
+
+export async function createExpense(
+  gid: string,
+  uid: string,
+  e: Omit<Expense, 'id' | 'at' | 'createdBy' | 'receiptUrl' | 'receiptPath'>,
+  receipt?: { uri: string; mime: string },
+) {
+  const eref = doc(collection(db, 'groups', gid, 'expenses'));
+  const extra: Partial<Expense> = {};
+  if (receipt) {
+    const up = await uploadTo(`receipts/${gid}/exp-${eref.id}`, uid, receipt.uri, receipt.mime);
+    extra.receiptUrl = up.url;
+    extra.receiptPath = up.path;
+  }
+  const data = { ...e, ...extra, createdBy: uid, at: Date.now() } as Omit<Expense, 'id'>;
+  await setDoc(eref, data);
+  // quem comprou já pagou a própria parte
+  if (e.kind === 'split' && e.participants?.includes(uid)) {
+    await setDoc(doc(db, 'groups', gid, 'expenses', eref.id, 'contribs', uid), {
+      uid,
+      amount: shareOf({ ...data, id: eref.id }),
+      status: 'paid',
+      reviewedBy: uid,
+      at: Date.now(),
+    });
+  }
+  return eref.id;
+}
+
+export async function sendContribution(gid: string, eid: string, uid: string, amount: number, uri: string, mime: string) {
+  const up = await uploadTo(`receipts/${gid}/exp-${eid}`, uid, uri, mime);
+  await setDoc(
+    doc(db, 'groups', gid, 'expenses', eid, 'contribs', uid),
+    { uid, amount, status: 'review', receiptUrl: up.url, receiptPath: up.path, receiptAt: Date.now(), at: Date.now() },
+    { merge: true },
+  );
+}
+
+export const reviewContrib = (gid: string, eid: string, uid: string, status: PayStatus, by: string, amount?: number) =>
+  setDoc(
+    doc(db, 'groups', gid, 'expenses', eid, 'contribs', uid),
+    { uid, status, reviewedBy: by, ...(amount !== undefined ? { amount } : {}), at: Date.now() },
+    { merge: true },
+  );
+
+export const deleteExpense = (gid: string, eid: string) => deleteDoc(doc(db, 'groups', gid, 'expenses', eid));

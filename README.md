@@ -12,6 +12,8 @@ App para iPhone e Android, feito com Expo (React Native) e Firebase.
 - **Comprovantes:** o jogador envia a foto do comprovante. O organizador abre, confirma ou recusa, ou marca "pago em dinheiro". O jogador nunca consegue se marcar como pago sozinho.
 - **Sorteio de times:** escolha de 2 a 6 times, se entram só os que pagaram, e se o sorteio deve equilibrar pelo nível (1 a 5) de cada jogador. Só os organizadores veem os níveis.
 - **Resultado e ranking:** depois do jogo, o organizador lança o placar, os gols, as assistências e o craque do jogo. O ranking mostra gols, assistências, G+A, vitórias, craques e jogos, por temporada ou no histórico geral.
+- **Jogo grátis:** ao marcar o jogo, dá para ligar "Jogo grátis". Aí não aparece pagamento nem comprovante, e todo mundo entra direto no sorteio.
+- **Caixa do grupo:** qualquer membro pode (1) dividir uma compra (alguém comprou a bola: põe o valor e o recibo, escolhe quem divide, e cada um manda o comprovante da sua parte) ou (2) abrir uma vaquinha/doação, com meta opcional, para colete, bola etc. Quem criou (ou um organizador) confirma cada pagamento; uma barra mostra quanto já entrou.
 - **Chat** do grupo em tempo real. Segurando uma mensagem dá para denunciar, bloquear quem mandou ou apagar.
 - **Notificações:** jogo novo, times sorteados, comprovante recebido (para o organizador), pagamento confirmado ou recusado, vaga liberada na lista de espera, resultado lançado, mensagens do chat e lembrete de pagamento 24h antes do jogo. Chegam no idioma de cada pessoa, e o aviso do chat pode ser desligado.
 - **Conta:** excluir a conta apaga login, perfil, comprovantes, mensagens e presenças (função no servidor).
@@ -95,7 +97,7 @@ src/i18n.tsx             traduções PT / EN / ES
 src/data.ts              leitura e escrita no banco
 src/draw.ts              algoritmo do sorteio equilibrado
 src/push.ts              notificações no celular (permissão, token, abrir ao tocar)
-src/screens/             telas (Jogo, Times, Ranking, Chat, Grupo…)
+src/screens/             telas (Jogo, Times, Ranking, Caixa, Chat, Grupo…)
 firestore.rules          quem pode ler e escrever o quê
 storage.rules            regras dos comprovantes
 functions/               servidor: notificações, lembrete de pagamento, limpeza ao excluir conta

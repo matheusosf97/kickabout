@@ -7,7 +7,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { text, formatDate, promotedAfterDrop, sameTeams, chunk } = require('./lib');
+const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk } = require('./lib');
 
 initializeApp();
 const db = getFirestore();
@@ -152,7 +152,58 @@ exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', as
   await send(users, () => ({ title: `${group.name} · ${name}`, body }), { gid: group.id, tab: 'chat' });
 });
 
-// 4b) Mensagem denunciada -> organizadores do grupo
+// 4a) Caixa: nova compra dividida / vaquinha -> quem participa
+exports.onExpenseCreated = onDocumentCreated('groups/{gid}/expenses/{eid}', async (event) => {
+  const e = event.data && event.data.data();
+  if (!e) return;
+  const group = await getGroup(event.params.gid);
+  if (!group) return;
+  const name = await memberName(group.id, e.createdBy);
+  const to = (e.kind === 'split' ? e.participants || [] : group.members || []).filter((u) => u !== e.createdBy);
+  const users = await getUsers(to);
+  const share = shareOf(e.total, (e.participants || []).length);
+  await send(
+    users,
+    (u) => ({
+      title: group.name,
+      body:
+        e.kind === 'split'
+          ? text('expSplit', u.lang, { name, title: e.title, total: formatMoney(e.total, group.currency, u.lang), share: formatMoney(share, group.currency, u.lang) })
+          : text('expKitty', u.lang, { name, title: e.title }),
+    }),
+    { gid: group.id, tab: 'kitty' },
+  );
+});
+
+// 4b) Caixa: comprovante enviado -> quem recebe; confirmado/recusado -> quem pagou
+exports.onContribWritten = onDocumentWritten('groups/{gid}/expenses/{eid}/contribs/{uid}', async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after) return;
+  const { gid, eid, uid } = event.params;
+  const [group, eSnap] = await Promise.all([getGroup(gid), db.doc(`groups/${gid}/expenses/${eid}`).get()]);
+  if (!group || !eSnap.exists) return;
+  const e = eSnap.data();
+  const data = { gid, tab: 'kitty' };
+  const amount = (u) => formatMoney(after.amount, group.currency, u.lang);
+  if (after.status === 'review' && after.receiptAt && (!before || before.receiptAt !== after.receiptAt)) {
+    const name = await memberName(gid, uid);
+    const receivers = await getUsers([e.createdBy].filter((x) => x !== uid));
+    await send(receivers, (u) => ({ title: group.name, body: text('contribSent', u.lang, { name, amount: amount(u), title: e.title }) }), data);
+  }
+  const prev = before ? before.status : null;
+  if (prev !== after.status && (after.status === 'paid' || after.status === 'rejected') && after.reviewedBy !== uid) {
+    const users = await getUsers([uid]);
+    await send(users, (u) => ({ title: group.name, body: text(after.status === 'paid' ? 'contribPaid' : 'contribRejected', u.lang, { amount: amount(u), title: e.title }) }), data);
+  }
+});
+
+async function memberName(gid, uid) {
+  const m = await db.doc(`groups/${gid}/members/${uid}`).get();
+  return (m.exists && m.data().name) || '?';
+}
+
+// 4c) Mensagem denunciada -> organizadores do grupo
 exports.onReportCreated = onDocumentCreated('groups/{gid}/reports/{reportId}', async (event) => {
   const group = await getGroup(event.params.gid);
   if (!group) return;
@@ -167,7 +218,7 @@ exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: '
   const q = await db.collectionGroup('games').where('when', '>=', now).where('when', '<=', now + 24 * 3600 * 1000).get();
   for (const g of q.docs) {
     const game = g.data();
-    if (game.reminderSent) continue;
+    if (game.reminderSent || !(game.price > 0)) continue; // jogo grátis não tem lembrete de pagamento
     const gid = g.ref.parent.parent.id;
     const group = await getGroup(gid);
     if (!group) continue;
@@ -203,10 +254,12 @@ exports.onAccountDeleted = functionsV1
 
     const msgs = await db.collectionGroup('messages').where('uid', '==', uid).get();
     const rsvps = await db.collectionGroup('rsvps').where('uid', '==', uid).get();
+    const contribs = await db.collectionGroup('contribs').where('uid', '==', uid).get();
     const groups = await db.collection('groups').where('members', 'array-contains', uid).get();
     const writer = db.bulkWriter();
     msgs.docs.forEach((d) => writer.delete(d.ref));
     rsvps.docs.forEach((d) => writer.delete(d.ref));
+    contribs.docs.forEach((d) => writer.delete(d.ref));
     groups.docs.forEach((g) => {
       if (g.data().ownerId !== uid) writer.update(g.ref, { members: FieldValue.arrayRemove(uid), admins: FieldValue.arrayRemove(uid) });
       writer.delete(g.ref.collection('members').doc(uid));

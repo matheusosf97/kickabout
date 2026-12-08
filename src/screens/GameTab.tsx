@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Modal, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
@@ -28,6 +28,7 @@ export function GameTab() {
   const wait = going.slice(cap);
   const mine = rsvps[g.me];
   const isPast = game ? game.when < startOfToday() : false;
+  const free = !!game && !(game.price > 0);
 
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -71,9 +72,9 @@ export function GameTab() {
           {i + 1}. {g.nameOf(r.uid)}
           {r.uid === g.me ? ` (${t('you')})` : ''}
         </Text>
-        <StatusChip s={r.status} />
+        {!free && <StatusChip s={r.status} />}
       </Row>
-      {g.isAdmin && (
+      {g.isAdmin && !free && (
         <Row style={{ paddingLeft: 44 }}>
           {!!r.receiptUrl && <Btn small kind="ghost" title={t('seeReceipt')} onPress={() => setViewing(r)} />}
           {r.status !== 'paid' ? (
@@ -98,7 +99,7 @@ export function GameTab() {
         </Card>
       ) : (
         <>
-          <Pitch players={inList} spots={cap} />
+          <Pitch players={inList} spots={cap} free={free} />
           <Row style={{ marginVertical: 14, flexWrap: 'nowrap', gap: 14 }}>
             <View style={{ backgroundColor: brand.orange, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800', lineHeight: 38 }}>{new Date(game.when).getDate()}</Text>
@@ -109,7 +110,8 @@ export function GameTab() {
                 {new Date(game.when).toLocaleDateString(locale, { weekday: 'long' })}, {new Date(game.when).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
               </Text>
               <P muted>
-                {money(game.price, cur, locale)} · {t('confirmed')} {inList.length}/{cap} · {t('paidCount')} {going.filter((r) => r.status === 'paid').length}
+                {free ? t('free') : money(game.price, cur, locale)} · {t('confirmed')} {inList.length}/{cap}
+                {free ? '' : ` · ${t('paidCount')} ${going.filter((r) => r.status === 'paid').length}`}
                 {wait.length ? ` · ${t('waitlist')} ${wait.length}` : ''}
               </P>
               {!!game.format && <P muted>🥅 {t('formatLabel', { n: game.format })}</P>}
@@ -133,13 +135,15 @@ export function GameTab() {
               {mine && !mine.going && <P muted style={{ marginTop: 8 }}>{t('markedOut')}</P>}
             </Card>
           ) : (
-            <Card style={{ borderColor: c[statusTone(mine.status)], borderWidth: 1.5 }}>
+            <Card style={{ borderColor: free ? c.ok : c[statusTone(mine.status)], borderWidth: 1.5 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <H2>{wait.find((w) => w.uid === g.me) ? t('youWaiting') : t('youIn')}</H2>
-                <StatusChip s={mine.status} />
+                {!free && <StatusChip s={mine.status} />}
               </Row>
               <P>
-                {mine.status === 'paid'
+                {free
+                  ? t('msgFree')
+                  : mine.status === 'paid'
                   ? t('msgPaid')
                   : mine.status === 'review'
                     ? t('msgReview')
@@ -147,7 +151,7 @@ export function GameTab() {
                       ? t('msgRejected')
                       : t('msgPending', { price: money(game.price, cur, locale) })}
               </P>
-              {mine.status !== 'paid' && !!g.group.payInfo && (
+              {!free && mine.status !== 'paid' && !!g.group.payInfo && (
                 <View style={{ backgroundColor: c.bg, borderRadius: 12, padding: 12, marginTop: 10, gap: 8 }}>
                   <P muted>{t('payTo')}</P>
                   <Text selectable style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>
@@ -157,8 +161,8 @@ export function GameTab() {
                 </View>
               )}
               <Row style={{ marginTop: 12 }}>
-                {mine.status !== 'paid' && <Btn title={mine.receiptUrl ? t('changeReceipt') : t('sendReceipt')} loading={busy} onPress={pickReceipt} />}
-                {!!mine.receiptUrl && <Btn kind="ghost" title={t('seeReceipt')} onPress={() => setViewing(mine)} />}
+                {!free && mine.status !== 'paid' && <Btn title={mine.receiptUrl ? t('changeReceipt') : t('sendReceipt')} loading={busy} onPress={pickReceipt} />}
+                {!free && !!mine.receiptUrl && <Btn kind="ghost" title={t('seeReceipt')} onPress={() => setViewing(mine)} />}
                 <Btn kind="ghost" title={t('leave')} onPress={() => run(() => setGoing(g.gid, game.id, g.me, false, mine))} />
               </Row>
             </Card>
@@ -219,6 +223,7 @@ function NewGame() {
   init.setHours(20, 0, 0, 0);
   const [when, setWhen] = useState(init);
   const [price, setPrice] = useState(String(g.group.price || ''));
+  const [isFree, setIsFree] = useState(!(g.group.price > 0));
   const [spots, setSpots] = useState(String(g.group.spots || 14));
   const [format, setFormat] = useState(g.group.format ?? 7);
   const [place, setPlace] = useState('');
@@ -232,7 +237,7 @@ function NewGame() {
       const id = await createGame(g.gid, {
         when: when.getTime(),
         createdBy: g.me,
-        price: Number(price.replace(',', '.')) || 0,
+        price: isFree ? 0 : Number(price.replace(',', '.')) || 0,
         spots: Math.max(2, Number(spots) || 14),
         format,
         place: place.trim(),
@@ -300,10 +305,20 @@ function NewGame() {
         />
       )}
       {show && Platform.OS === 'ios' && <Btn small title="OK" onPress={() => setShow(null)} style={{ alignSelf: 'flex-end' }} />}
+      <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+        <P>{t('freeGame')}</P>
+        <Switch value={isFree} onValueChange={setIsFree} trackColor={{ true: brand.green }} />
+      </Row>
       <FormatPicker value={format} onChange={(n) => { setFormat(n); setSpots(String(n * 2)); }} />
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 120 }}>
-          <Field label={`${t('price')} (${g.group.currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+          {isFree ? (
+            <View style={{ marginTop: 10, minHeight: 46, justifyContent: 'flex-end' }}>
+              <P muted>{t('free')}</P>
+            </View>
+          ) : (
+            <Field label={`${t('price')} (${g.group.currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+          )}
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>
           <Field label={t('spots')} value={spots} onChangeText={setSpots} keyboardType="number-pad" />

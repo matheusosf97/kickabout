@@ -84,7 +84,7 @@ npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBA
    - Rode `node scripts/seed-demo.js SEU_PROJECT_ID UMA_SENHA_FORTE` **perto do envio**. Ele cria o grupo de demonstração e marca o próximo jogo para a semana seguinte.
    - Login: `review@example.com`, com a senha que você escolheu.
    - Notas, em inglês:
-     > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
+     > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking, a group kitty and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
 7. Clique em **Enviar para revisão**. A revisão costuma levar de 1 a 3 dias.
 
 ## D. Google Play
@@ -157,6 +157,8 @@ FAIR TEAMS IN ONE TAP
 STATS & RANKING
 • Record the score, goals, assists and best player after each game
 • Season and all-time rankings: goals, assists, G+A, wins and MVPs
+• Free games: switch off payments for a casual kickabout
+• Group kitty: split the cost of a new ball, or start a kitty for bibs and let everyone chip in
 
 GROUP CHAT
 • All the banter in one place, with report and block tools
@@ -202,6 +204,8 @@ SORTEIO DE TIMES
 ESTATÍSTICAS E RANKING
 • Lance placar, gols, assistências e o craque do jogo
 • Ranking da temporada e geral: gols, assistências, G+A, vitórias e craques
+• Jogo grátis: desligue o pagamento quando a pelada for na faixa
+• Caixa do grupo: divida a bola nova entre a galera ou faça uma vaquinha para os coletes
 
 CHAT DO GRUPO
 • A resenha toda num lugar só, com opção de denunciar e bloquear
@@ -243,6 +247,8 @@ EQUIPOS PAREJOS
 ESTADÍSTICAS Y RANKING
 • Marcador, goles, asistencias y mejor jugador
 • Ranking de la temporada e histórico
+• Partidos gratis: desactiva el pago cuando no se cobra
+• Caja del grupo: divide el costo de una pelota nueva o abre una colecta para los petos
 
 CHAT DEL GRUPO con opciones para denunciar y bloquear.
 

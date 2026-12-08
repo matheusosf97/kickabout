@@ -26,7 +26,8 @@ export function TeamsTab() {
     .filter((r) => r.going)
     .sort((a, b) => a.at - b.at)
     .slice(0, game?.spots ?? 14);
-  const pool = going.filter((r) => !onlyPaid || r.status === 'paid');
+  const free = !!game && !(game.price > 0);
+  const pool = going.filter((r) => free || !onlyPaid || r.status === 'paid');
   const fmt = game?.format ?? g.group.format;
   // sugere quantos times cabem: ex. 14 jogadores no campo de 7 = 2 times; 15 no futsal (5) = 3 times
   const suggested = fmt && pool.length ? Math.min(6, Math.max(2, Math.floor(pool.length / fmt))) : 2;
@@ -68,10 +69,12 @@ export function TeamsTab() {
                 <P>{t('numTeams')}</P>
                 <Stepper value={count} onChange={setCount} min={2} max={6} />
               </Row>
-              <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
+              {!free && (
+                <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
                 <P>{t('onlyPaid')}</P>
                 <Switch value={onlyPaid} onValueChange={setOnlyPaid} trackColor={{ true: brand.green }} />
               </Row>
+              )}
               <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
                 <P>{t('balanced')}</P>
                 <Switch value={balanced} onValueChange={setBalanced} trackColor={{ true: brand.green }} />

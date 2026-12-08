@@ -46,9 +46,9 @@ export function StatusChip({ s }: { s: PayStatus }) {
 }
 
 // Campo com as fichas dos confirmados: branca = pago, laranja = em análise, vazada = falta pagar
-export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
+export function Pitch({ players, spots, free }: { players: Rsvp[]; spots: number; free?: boolean }) {
   const { nameOf } = useG();
-  const slots = Array.from({ length: spots }, (_, i) => players[i] ?? null);
+  const slots = Array.from({ length: spots }, (_, i) => (players[i] ? (free ? { ...players[i], status: 'paid' as const } : players[i]) : null));
   const half = Math.ceil(spots / 2);
   const side = (arr: (Rsvp | null)[], left: boolean) => (
     <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 8, paddingVertical: 14, paddingLeft: left ? 14 : 42, paddingRight: left ? 42 : 14 }}>

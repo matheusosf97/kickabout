@@ -64,3 +64,30 @@ export interface Message {
   text: string;
   at: number;
 }
+
+export type ExpenseKind = 'split' | 'kitty';
+
+// Despesa do caixa: compra dividida (ex.: bola) ou vaquinha (ex.: coletes)
+export interface Expense {
+  id: string;
+  kind: ExpenseKind;
+  title: string;
+  total: number; // split: valor pago; kitty: meta (0 = sem meta)
+  createdBy: string; // quem comprou / recebe o dinheiro
+  payTo: string;
+  participants?: string[]; // split: quem divide (inclui quem comprou, se ele também paga a parte dele)
+  receiptUrl?: string; // recibo da compra
+  receiptPath?: string;
+  at: number;
+}
+
+export interface Contrib {
+  uid: string;
+  amount: number;
+  status: PayStatus;
+  receiptUrl?: string;
+  receiptPath?: string;
+  receiptAt?: number;
+  reviewedBy?: string;
+  at: number;
+}

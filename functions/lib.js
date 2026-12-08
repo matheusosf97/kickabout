@@ -11,6 +11,11 @@ const T = {
     spotOpened: 'A spot opened up for {date}. You are now in!',
     reminder: 'Game {date}. Remember to pay and send your receipt.',
     reported: 'A chat message was reported. Open the chat to review it.',
+    expSplit: '{name} bought {title} ({total}). Your share: {share}.',
+    expKitty: '{name} started a kitty: {title}. Chip in if you can!',
+    contribSent: '{name} sent {amount} for {title}.',
+    contribPaid: 'Your {amount} for {title} was confirmed. Thanks!',
+    contribRejected: 'Your payment for {title} was not found. Please send another receipt.',
   },
   pt: {
     newGame: 'Pelada marcada: {date}. Toque para confirmar presença.',
@@ -22,6 +27,11 @@ const T = {
     spotOpened: 'Abriu uma vaga para {date}. Você entrou na lista!',
     reminder: 'Jogo {date}. Lembre de pagar e enviar o comprovante.',
     reported: 'Uma mensagem do chat foi denunciada. Abra o chat para avaliar.',
+    expSplit: '{name} comprou {title} ({total}). Sua parte: {share}.',
+    expKitty: '{name} abriu uma vaquinha: {title}. Ajude se puder!',
+    contribSent: '{name} enviou {amount} para {title}.',
+    contribPaid: 'Seus {amount} para {title} foram confirmados. Valeu!',
+    contribRejected: 'Seu pagamento para {title} não foi encontrado. Envie outro comprovante.',
   },
   es: {
     newGame: 'Nuevo partido {date}. Toca para confirmar tu cupo.',
@@ -33,6 +43,11 @@ const T = {
     spotOpened: 'Se liberó un cupo para {date}. ¡Ya estás dentro!',
     reminder: 'Partido {date}. Recuerda pagar y enviar el comprobante.',
     reported: 'Se denunció un mensaje del chat. Abre el chat para revisarlo.',
+    expSplit: '{name} compró {title} ({total}). Tu parte: {share}.',
+    expKitty: '{name} abrió una colecta: {title}. ¡Aporta si puedes!',
+    contribSent: '{name} envió {amount} para {title}.',
+    contribPaid: 'Se confirmaron tus {amount} para {title}. ¡Gracias!',
+    contribRejected: 'No se encontró tu pago para {title}. Envía otro comprobante.',
   },
 };
 const LOCALE = { en: 'en-AU', pt: 'pt-BR', es: 'es-ES' };
@@ -70,6 +85,19 @@ function promotedAfterDrop(dropped, goingAfter, spots) {
   return dropped.at < last.at ? last.uid : null;
 }
 
+function formatMoney(n, currency, l) {
+  try {
+    return new Intl.NumberFormat(LOCALE[lang(l)], { style: 'currency', currency: currency || 'AUD' }).format(n || 0);
+  } catch {
+    return `${currency || ''} ${(n || 0).toFixed(2)}`;
+  }
+}
+
+// parte de cada um numa compra dividida (mesma regra do app: arredonda para cima)
+function shareOf(total, n) {
+  return n ? Math.ceil((total * 100) / n) / 100 : 0;
+}
+
 function sameTeams(a, b) {
   return JSON.stringify(a || null) === JSON.stringify(b || null);
 }
@@ -80,4 +108,4 @@ function chunk(arr, n) {
   return out;
 }
 
-module.exports = { T, text, formatDate, lang, promotedAfterDrop, sameTeams, chunk };
+module.exports = { T, text, formatDate, formatMoney, shareOf, lang, promotedAfterDrop, sameTeams, chunk };

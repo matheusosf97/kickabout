@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { text, formatDate, promotedAfterDrop, sameTeams, chunk, T } = require('./lib');
+const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, T } = require('./lib');
 
 test('every language has every message', () => {
   for (const l of Object.keys(T)) assert.deepStrictEqual(Object.keys(T[l]).sort(), Object.keys(T.en).sort(), l);
@@ -25,6 +25,13 @@ test('promotedAfterDrop picks the first on the waiting list', () => {
   assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 9 }, after, 3), null);
   // list not full: nobody was waiting
   assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 0 }, after, 4), null);
+});
+
+test('money and share', () => {
+  assert.strictEqual(shareOf(60, 14), 4.29);
+  assert.strictEqual(shareOf(30, 3), 10);
+  assert.match(formatMoney(4.29, 'AUD', 'en'), /4\.29/);
+  assert.match(formatMoney(10, 'BRL', 'pt'), /R\$\s?10,00/);
 });
 
 test('sameTeams and chunk', () => {

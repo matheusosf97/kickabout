@@ -10,6 +10,7 @@ import { GameTab } from './GameTab';
 import { TeamsTab } from './TeamsTab';
 import { RankingTab } from './RankingTab';
 import { ChatTab } from './ChatTab';
+import { KittyTab } from './KittyTab';
 import { GroupTab } from './GroupTab';
 
 type Ctx = {
@@ -34,6 +35,7 @@ const TABS: { k: string; label: Key; icon: string }[] = [
   { k: 'game', label: 'tabGame', icon: '📅' },
   { k: 'teams', label: 'tabTeams', icon: '🎽' },
   { k: 'ranking', label: 'tabRanking', icon: '🏆' },
+  { k: 'kitty', label: 'tabKitty', icon: '💰' },
   { k: 'chat', label: 'tabChat', icon: '💬' },
   { k: 'group', label: 'tabGroup', icon: '👥' },
 ];
@@ -105,6 +107,7 @@ export function GroupScreen({ gid, user, onExit, initialTab }: { gid: string; us
           {tab === 'game' && <GameTab />}
           {tab === 'teams' && <TeamsTab />}
           {tab === 'ranking' && <RankingTab />}
+          {tab === 'kitty' && <KittyTab />}
           {tab === 'chat' && <ChatTab />}
           {tab === 'group' && <GroupTab />}
         </View>
