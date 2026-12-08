@@ -27,6 +27,7 @@ Material pronto neste repositório:
    (cd functions && npm install)
    firebase deploy                        # regras, índices, funções e site
    ```
+   Na primeira vez, dê ao Storage permissão de ler o Firestore (as regras dos comprovantes conferem se a pessoa é do grupo): em *Google Cloud → IAM → Grant access*, principal `service-290293708301@gcp-sa-firebasestorage.iam.gserviceaccount.com`, papel **Firebase Rules Firestore Service Agent**. Sem isso, o envio de comprovante dá erro 403.
 5. Anote os endereços do site, que você vai usar nas lojas:
    - Suporte: `https://kickabout-88662.web.app/`
    - Privacidade: `https://kickabout-88662.web.app/privacy.html`
