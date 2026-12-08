@@ -260,11 +260,26 @@ exports.onAccountDeleted = functionsV1
     msgs.docs.forEach((d) => writer.delete(d.ref));
     rsvps.docs.forEach((d) => writer.delete(d.ref));
     contribs.docs.forEach((d) => writer.delete(d.ref));
+    const emptyGroups = [];
     groups.docs.forEach((g) => {
-      if (g.data().ownerId !== uid) writer.update(g.ref, { members: FieldValue.arrayRemove(uid), admins: FieldValue.arrayRemove(uid) });
+      const data = g.data();
+      const others = (data.members || []).filter((m) => m !== uid);
+      if (!others.length) return emptyGroups.push(g); // só ele: apaga o grupo todo
+      const update = { members: FieldValue.arrayRemove(uid), admins: FieldValue.arrayRemove(uid) };
+      if (data.ownerId === uid) {
+        // passa o grupo para outro organizador, ou para o membro mais antigo da lista
+        const next = (data.admins || []).find((a) => a !== uid) || others[0];
+        writer.update(g.ref, { ownerId: next });
+        writer.update(g.ref, { admins: FieldValue.arrayUnion(next) });
+      }
+      writer.update(g.ref, update);
       writer.delete(g.ref.collection('members').doc(uid));
     });
     writer.delete(db.doc(`users/${uid}`));
     await writer.close();
-    logger.info('account data deleted', { uid, receipts: files.length, messages: msgs.size, rsvps: rsvps.size });
+    for (const g of emptyGroups) {
+      if (g.data().code) await db.doc(`codes/${g.data().code}`).delete().catch(() => {});
+      await db.recursiveDelete(g.ref);
+    }
+    logger.info('account data deleted', { uid, receipts: files.length, messages: msgs.size, rsvps: rsvps.size, groupsDeleted: emptyGroups.length });
   });
