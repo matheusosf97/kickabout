@@ -52,3 +52,5 @@ functions/node_modules/
 storage-debug.log
 firebase-debug.log
 ui-debug.log
+.preview-web/
+.firebase/
