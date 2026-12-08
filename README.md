@@ -33,12 +33,11 @@ App para iPhone e Android, feito com Expo (React Native) e Firebase.
 3. Crie o **Firestore Database** em modo produção, na região `australia-southeast1` (Sydney).
 4. Crie o **Storage**, na mesma região.
 5. Vá em **Configurações do projeto → Seus apps → Web (</>)**, registre um app e copie a configuração.
-6. Copie `.env.example` para `.env` e cole os valores.
+6. O projeto já está configurado: `kickabout-88662` (no `.firebaserc` e no `eas.json`). Para rodar no computador, copie `.env.example` para `.env` e cole os mesmos valores do `eas.json`.
 7. Publique as regras de segurança:
    ```bash
    npm i -g firebase-tools
    firebase login
-   firebase use --add          # escolha o projeto
    (cd functions && npm install)
    firebase deploy            # regras, índices, funções (notificações) e o site
    ```

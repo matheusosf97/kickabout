@@ -24,16 +24,15 @@ Material pronto neste repositório:
    ```bash
    npm i -g firebase-tools
    firebase login
-   firebase use --add                     # escolha o projeto
    (cd functions && npm install)
    firebase deploy                        # regras, índices, funções e site
    ```
 5. Anote os endereços do site, que você vai usar nas lojas:
-   - Suporte: `https://SEU-PROJETO.web.app/`
-   - Privacidade: `https://SEU-PROJETO.web.app/privacy.html`
-   - Termos: `https://SEU-PROJETO.web.app/terms.html`
-   - Exclusão de conta: `https://SEU-PROJETO.web.app/delete-account.html`
-6. Copie `.env.example` para `.env` e preencha com a configuração web do Firebase.
+   - Suporte: `https://kickabout-88662.web.app/`
+   - Privacidade: `https://kickabout-88662.web.app/privacy.html`
+   - Termos: `https://kickabout-88662.web.app/terms.html`
+   - Exclusão de conta: `https://kickabout-88662.web.app/delete-account.html`
+6. A configuração web do Firebase (projeto `kickabout-88662`) já está no `eas.json` e no `.firebaserc`. Para rodar o app no seu computador, copie `.env.example` para `.env` e cole os mesmos valores do `eas.json`.
 
 ## B. EAS (Expo) (uma vez)
 
@@ -43,14 +42,9 @@ npx eas-cli@latest login               # crie uma conta grátis em expo.dev
 npx eas-cli@latest init                # grava o projectId no app.json (necessário para as notificações)
 ```
 
-Envie as variáveis do `.env` para os builds na nuvem. O `.env` não vai para o GitHub nem para o EAS automaticamente:
+A configuração do Firebase vai para os builds pelo `eas.json` (perfil `base`), então não precisa cadastrar variáveis no EAS.
 
-```bash
-npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBASE_API_KEY --value "..." --visibility plaintext
-# repita para as 6 variáveis EXPO_PUBLIC_FIREBASE_*
-```
-
-> Essas chaves do Firebase Web **não são segredas**: elas vão dentro do app. Quem protege os dados são as regras do Firestore e do Storage, que já estão testadas.
+> Essas chaves do Firebase Web **não são secretas**: elas vão dentro do app. Quem protege os dados são as regras do Firestore e do Storage, que já estão testadas.
 
 **Notificações no Android:** o Expo precisa de uma credencial do FCM.
 1. No Firebase, adicione um **app Android** com o pacote `com.kickaboutapp.mobile`.
@@ -81,7 +75,7 @@ npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBA
 4. **Classificação etária:** responda *Mensagens e chat* / *conteúdo gerado pelo usuário* = **Sim**. Todo o resto (violência, apostas, conteúdo médico, web sem restrição etc.) = **Não**. O resultado esperado é **12+ ou 13+**.
 5. **Categoria:** principal **Esportes**, secundária **Redes sociais**. Preço **Grátis**. Disponibilidade: todos os países, ou só os que quiser.
 6. **Informações para a revisão:**
-   - Rode `node scripts/seed-demo.js SEU_PROJECT_ID UMA_SENHA_FORTE` **perto do envio**. Ele cria o grupo de demonstração e marca o próximo jogo para a semana seguinte.
+   - Rode `node scripts/seed-demo.js kickabout-88662 UMA_SENHA_FORTE` **perto do envio**. Ele cria o grupo de demonstração e marca o próximo jogo para a semana seguinte.
    - Login: `review@example.com`, com a senha que você escolheu.
    - Notas, em inglês:
      > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking, a group kitty and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
