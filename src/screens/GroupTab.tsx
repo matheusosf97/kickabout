@@ -4,14 +4,19 @@ import * as Clipboard from 'expo-clipboard';
 import { updateProfile } from 'firebase/auth';
 import { logout } from '../push';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
-import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setMyTeam, setRating, updateGroup } from '../data';
+import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setMyProfile, clearRating, setRating, updateGroup } from '../data';
+import { PlayerFields, posLabel } from './PlayerFields';
+import type { Key } from '../i18n';
 import { teamLabel, type FavTeam } from '../teams';
+import type { Position } from '../types';
 import { TeamPicker } from './TeamPicker';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
 import { useG } from './GroupScreen';
 import { FormatPicker } from './common';
+
+const SRC: Record<'organiser' | 'self' | 'default', Key> = { organiser: 'levelSrcOrg', self: 'levelSrcSelf', default: 'levelSrcDefault' };
 
 export function GroupTab() {
   const g = useG();
@@ -21,6 +26,8 @@ export function GroupTab() {
   const [edited, setName] = useState<string | null>(null);
   const name = edited ?? g.nameOf(g.me);
   const [teamEdit, setTeamEdit] = useState<FavTeam | null | undefined>(undefined);
+  const [fieldsEdit, setFieldsEdit] = useState<{ pos?: Position | null; selfLevel?: number | null }>({});
+  const memberInfo = (u: string) => [posLabel(g.members[u]?.pos, t), teamLabel(g.members[u]?.team, lang)].filter(Boolean).join(' · ');
   const [f, setF] = useState({
     name: g.group.name,
     location: g.group.location,
@@ -97,12 +104,22 @@ export function GroupTab() {
             value={teamEdit !== undefined ? teamEdit : (g.members[g.me]?.team ?? prefs.team ?? null)}
             onChange={(tm) => {
               setTeamEdit(tm);
-              setMyTeam(g.me, tm)
+              setMyProfile(g.me, { team: tm })
                 .then(() => toast(t('saved')))
                 .catch(() => toast(t('saveError')));
             }}
           />
         </View>
+        <PlayerFields
+          pos={'pos' in fieldsEdit ? fieldsEdit.pos : g.members[g.me]?.pos}
+          selfLevel={'selfLevel' in fieldsEdit ? fieldsEdit.selfLevel : g.members[g.me]?.selfLevel}
+          onChange={(patch) => {
+            setFieldsEdit({ ...fieldsEdit, ...patch });
+            setMyProfile(g.me, patch)
+              .then(() => toast(t('saved')))
+              .catch(() => toast(t('saveError')));
+          }}
+        />
         <View style={{ marginTop: 18 }}>
           <LanguagePicker />
         </View>
@@ -159,10 +176,21 @@ export function GroupTab() {
                   {g.nameOf(u)}
                   {u === g.me ? ` (${t('you')})` : ''}
                   {adm ? ` · ${t('organiser')}` : ''}
-                  {g.members[u]?.team ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{teamLabel(g.members[u].team, lang)}</Text> : null}
+                  {memberInfo(u) ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{memberInfo(u)}</Text> : null}
                 </Text>
-                {g.isAdmin && <Stepper value={g.ratingOf(u)} min={1} max={5} onChange={(v) => setRating(g.gid, u, v).catch(() => toast(t('saveError')))} />}
+                {g.isAdmin && <Stepper value={Math.round(g.ratingOf(u))} min={1} max={5} onChange={(v) => setRating(g.gid, u, v).catch(() => toast(t('saveError')))} />}
               </Row>
+              {g.isAdmin && g.levels[u] && (
+                <Row style={{ paddingLeft: 44, justifyContent: 'space-between' }}>
+                  <Text style={{ color: c.mut, fontSize: 13, flex: 1 }}>
+                    <Text style={{ color: c.ink, fontWeight: '700' }}>{t('levelInfo', { n: g.levels[u].level.toFixed(1) })}</Text>
+                    {' · '}
+                    {t('levelBase', { n: g.levels[u].base, src: t(SRC[g.levels[u].source]) })}
+                    {g.levels[u].games ? ` · ${t(g.levels[u].games === 1 ? 'levelGame1' : 'levelGames', { d: (g.levels[u].delta >= 0 ? '+' : '') + g.levels[u].delta.toFixed(1), n: g.levels[u].games })}` : ''}
+                  </Text>
+                  {g.levels[u].source === 'organiser' && <Btn small kind="ghost" title={t('backToAuto')} onPress={() => run(() => clearRating(g.gid, u))} />}
+                </Row>
+              )}
               {g.isAdmin && u !== g.me && !isOwner(u) && (
                 <Row style={{ paddingLeft: 44 }}>
                   <Btn small kind="ghost" title={adm ? t('removeAdmin') : t('makeAdmin')} onPress={() => run(() => setAdmin(g.gid, u, !adm))} />

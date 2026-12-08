@@ -7,6 +7,7 @@ import { createGame, deleteGame, reviewPayment, setGoing, uploadReceipt, useRsvp
 import { useI18n } from '../i18n';
 import type { Rsvp } from '../types';
 import { teamLabel } from '../teams';
+import { posLabel } from './PlayerFields';
 import { Avatar, Btn, Card, Field, H2, P, Row, money, useColors, useToast, brand } from '../ui';
 import { FormatPicker, GameChips, Pitch, StatusChip, statusTone } from './common';
 import { startOfToday, useG } from './GroupScreen';
@@ -72,7 +73,12 @@ export function GameTab() {
         <Text style={{ flex: 1, color: c.ink, fontWeight: '600', fontSize: 16 }}>
           {i + 1}. {g.nameOf(r.uid)}
           {r.uid === g.me ? ` (${t('you')})` : ''}
-          {g.members[r.uid]?.team ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{teamLabel(g.members[r.uid].team, lang)}</Text> : null}
+          {g.members[r.uid]?.team || g.members[r.uid]?.pos ? (
+            <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>
+              {'\n'}
+              {[posLabel(g.members[r.uid]?.pos, t), teamLabel(g.members[r.uid]?.team, lang)].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
         </Text>
         {!free && <StatusChip s={r.status} />}
       </Row>

@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
 import { useGroup, useRatings } from '../data';
+import { computeLevels, type Level, type Ratings } from '../skill';
 import { Key, useI18n } from '../i18n';
 import type { Game, Group, Member } from '../types';
 import { brand, useColors } from '../ui';
@@ -21,7 +22,8 @@ type Ctx = {
   members: Record<string, Member>;
   games: Game[];
   isAdmin: boolean;
-  ratings: Record<string, number>;
+  ratings: Ratings;
+  levels: Record<string, Level>;
   nameOf: (uid: string) => string;
   ratingOf: (uid: string) => number;
   selId: string | null;
@@ -53,6 +55,7 @@ export function GroupScreen({ gid, user, onExit, initialTab }: { gid: string; us
   const { group, members, games } = useGroup(gid);
   const isAdmin = !!group?.admins?.includes(user.uid);
   const ratings = useRatings(gid, isAdmin);
+  const levels = useMemo(() => computeLevels(games, ratings, members), [games, ratings, members]);
   const [tab, setTab] = useState(initialTab && TABS.some((x) => x.k === initialTab) ? initialTab : 'game');
   const [chosen, setSelId] = useState<string | null>(null);
   // jogo selecionado: o escolhido, ou o próximo jogo, ou o último que houve
@@ -74,14 +77,15 @@ export function GroupScreen({ gid, user, onExit, initialTab }: { gid: string; us
             games,
             isAdmin,
             ratings,
+            levels,
             nameOf: (u) => members[u]?.name || '—',
-            ratingOf: (u) => ratings[u] ?? 3,
+            ratingOf: (u) => levels[u]?.level ?? 3,
             selId,
             setSelId,
             onExit,
           }
         : null,
-    [gid, user, group, members, games, isAdmin, ratings, selId, onExit],
+    [gid, user, group, members, games, isAdmin, ratings, levels, selId, onExit],
   );
 
   if (!value) return <View style={{ flex: 1, backgroundColor: c.bg }} />;

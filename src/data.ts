@@ -21,7 +21,8 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { deleteUser, User } from 'firebase/auth';
 import { db, storage } from './firebase';
-import type { Contrib, Expense, FavTeam, Game, Group, Member, Message, Rsvp, PayStatus } from './types';
+import type { Contrib, Expense, FavTeam, Game, Group, Member, Message, Position, Rsvp, PayStatus } from './types';
+import type { Ratings } from './skill';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -80,12 +81,12 @@ export function useRsvps(gid: string, gameId: string | null) {
 }
 
 export function useRatings(gid: string, isAdmin: boolean) {
-  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [ratings, setRatings] = useState<Ratings>({});
   useEffect(() => {
     if (!isAdmin) return;
     return onSnapshot(
       doc(db, 'groups', gid, 'private', 'ratings'),
-      (s) => setRatings((s.data() as Record<string, number>) ?? {}),
+      (s) => setRatings((s.data() as Ratings) ?? {}),
       () => {},
     );
   }, [gid, isAdmin]);
@@ -105,7 +106,7 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
@@ -118,20 +119,31 @@ export const setNotifyChat = (uid: string, on: boolean) => setDoc(doc(db, 'users
 
 // ---------- escrita ----------
 
-export async function saveUserName(uid: string, name: string, team?: FavTeam | null) {
-  await setDoc(doc(db, 'users', uid), team ? { name, team } : { name }, { merge: true });
+// perfil de jogador: time do coração, posição e autoavaliação.
+// Fica em users/{uid} e é copiado para o membro em cada grupo, para a galera (e o sorteio) ver.
+export interface PlayerProfile {
+  team?: FavTeam | null;
+  pos?: Position | null;
+  selfLevel?: number | null;
+}
+const PROFILE_KEYS = ['team', 'pos', 'selfLevel'] as const;
+const present = (p: PlayerProfile) => Object.fromEntries(PROFILE_KEYS.filter((k) => p[k] != null).map((k) => [k, p[k]]));
+
+export async function saveUserName(uid: string, name: string, profile: PlayerProfile = {}) {
+  await setDoc(doc(db, 'users', uid), { name, ...present(profile) }, { merge: true });
 }
 
-// time do coração guardado no perfil; copiado para o membro em cada grupo para a galera ver
-async function myTeam(uid: string): Promise<FavTeam | null> {
+async function myProfile(uid: string): Promise<Record<string, unknown>> {
   const s = await getDoc(doc(db, 'users', uid)).catch(() => null);
-  return (s?.data()?.team as FavTeam) ?? null;
+  return present((s?.data() ?? {}) as PlayerProfile);
 }
 
-export async function setMyTeam(uid: string, team: FavTeam | null) {
-  await setDoc(doc(db, 'users', uid), { team: team ?? deleteField() }, { merge: true });
+/** Muda campos do perfil (null apaga) no usuário e em todos os grupos dele. */
+export async function setMyProfile(uid: string, patch: PlayerProfile) {
+  const data = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v == null ? deleteField() : v]));
+  await setDoc(doc(db, 'users', uid), data, { merge: true });
   const groups = await getDocs(query(collection(db, 'groups'), where('members', 'array-contains', uid)));
-  await Promise.all(groups.docs.map((g) => updateDoc(doc(db, 'groups', g.id, 'members', uid), { team: team ?? deleteField() }).catch(() => {})));
+  await Promise.all(groups.docs.map((g) => updateDoc(doc(db, 'groups', g.id, 'members', uid), data).catch(() => {})));
 }
 
 export async function createGroup(uid: string, name: string, g: Partial<Group>) {
@@ -153,8 +165,7 @@ export async function createGroup(uid: string, name: string, g: Partial<Group>) 
     code,
   });
   batch.set(doc(db, 'codes', code), { gid: gref.id });
-  const team = await myTeam(uid);
-  batch.set(doc(db, 'groups', gref.id, 'members', uid), team ? { name, joinedAt: Date.now(), team } : { name, joinedAt: Date.now() });
+  batch.set(doc(db, 'groups', gref.id, 'members', uid), { name, joinedAt: Date.now(), ...(await myProfile(uid)) });
   await batch.commit();
   return gref.id;
 }
@@ -164,8 +175,7 @@ export async function joinGroup(uid: string, name: string, code: string): Promis
   if (!c.exists()) return null;
   const gid = (c.data() as { gid: string }).gid;
   await updateDoc(doc(db, 'groups', gid), { members: arrayUnion(uid) });
-  const team = await myTeam(uid);
-  await setDoc(doc(db, 'groups', gid, 'members', uid), team ? { name, joinedAt: Date.now(), team } : { name, joinedAt: Date.now() }, { merge: true });
+  await setDoc(doc(db, 'groups', gid, 'members', uid), { name, joinedAt: Date.now(), ...(await myProfile(uid)) }, { merge: true });
   return gid;
 }
 
@@ -183,8 +193,12 @@ export const updateGroup = (gid: string, data: Partial<Group>) => updateDoc(doc(
 export const setAdmin = (gid: string, uid: string, on: boolean) =>
   updateDoc(doc(db, 'groups', gid), { admins: on ? arrayUnion(uid) : arrayRemove(uid) });
 export const setMemberName = (gid: string, uid: string, name: string) => updateDoc(doc(db, 'groups', gid, 'members', uid), { name });
+// nível definido pelo organizador; os jogos a partir de agora continuam ajustando (ver skill.ts)
 export const setRating = (gid: string, uid: string, rating: number) =>
-  setDoc(doc(db, 'groups', gid, 'private', 'ratings'), { [uid]: rating }, { merge: true });
+  setDoc(doc(db, 'groups', gid, 'private', 'ratings'), { [uid]: rating, at: { [uid]: Date.now() } }, { merge: true });
+// volta ao automático: base = autoavaliação, e todos os jogos contam
+export const clearRating = (gid: string, uid: string) =>
+  updateDoc(doc(db, 'groups', gid, 'private', 'ratings'), { [uid]: deleteField(), [`at.${uid}`]: deleteField() });
 
 export async function createGame(gid: string, g: Omit<Game, 'id' | 'createdAt'>) {
   const r = await addDoc(collection(db, 'groups', gid, 'games'), { ...g, createdAt: Date.now() });
@@ -330,3 +344,7 @@ export const reviewContrib = (gid: string, eid: string, uid: string, status: Pay
   );
 
 export const deleteExpense = (gid: string, eid: string) => deleteDoc(doc(db, 'groups', gid, 'expenses', eid));
+
+// resultado lançado: marca a hora para o ajuste automático de nível contar este jogo
+export const saveResult = (gid: string, gameId: string, data: Pick<Game, 'scores' | 'stats' | 'mvp'>) =>
+  updateGame(gid, gameId, { ...data, resultAt: Date.now() });

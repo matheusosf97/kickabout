@@ -24,7 +24,11 @@ export interface Member {
   name: string;
   joinedAt: number;
   team?: FavTeam;
+  pos?: Position; // posição preferida
+  selfLevel?: number; // autoavaliação: 2 iniciante, 3 intermediário, 4 avançado
 }
+
+export type Position = 'gk' | 'def' | 'mid' | 'fwd';
 
 export interface PlayerStat {
   goals: number;
@@ -47,6 +51,7 @@ export interface Game {
   scores?: number[]; // placar por time
   stats?: Record<string, PlayerStat>;
   mvp?: string;
+  resultAt?: number | null; // quando o resultado foi lançado
 }
 
 export interface Rsvp {

@@ -10,6 +10,16 @@ import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } 
 import { LanguagePicker } from './LanguagePicker';
 import { FormatPicker } from './common';
 
+// moeda do país do celular (no web o currencyCode pode faltar, então usa a região)
+const REGION_CURRENCY: Record<string, string> = {
+  BR: 'BRL', AU: 'AUD', US: 'USD', GB: 'GBP', IE: 'EUR', PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR',
+  AR: 'ARS', MX: 'MXN', CL: 'CLP', CO: 'COP', PE: 'PEN', UY: 'UYU', PY: 'PYG', BO: 'BOB', CA: 'CAD', NZ: 'NZD', JP: 'JPY', CH: 'CHF', ZA: 'ZAR',
+};
+function defaultCurrency() {
+  const l = getLocales()[0];
+  return l?.currencyCode || REGION_CURRENCY[(l?.regionCode || '').toUpperCase()] || 'USD';
+}
+
 export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: string) => void }) {
   const { t } = useI18n();
   const c = useColors();
@@ -18,7 +28,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
   const groups = useMyGroups(user.uid);
   const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
   const [code, setCode] = useState('');
-  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: getLocales()[0]?.currencyCode || 'USD', price: '', spots: '14', format: 7 });
+  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: defaultCurrency(), price: '', spots: '14', format: 7 });
   const [busy, setBusy] = useState(false);
   const [sureDel, setSureDel] = useState(false);
   const myName = user.displayName || user.email?.split('@')[0] || 'Player';

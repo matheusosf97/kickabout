@@ -5,6 +5,8 @@ import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
 import { saveUserName } from '../data';
 import { TeamPicker } from './TeamPicker';
 import type { FavTeam } from '../teams';
+import type { Position } from '../types';
+import { PlayerFields } from './PlayerFields';
 import { useI18n } from '../i18n';
 import { Btn, Card, Field, H1, P, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
@@ -19,6 +21,7 @@ export function AuthScreen() {
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
   const [team, setTeam] = useState<FavTeam | null>(null);
+  const [fields, setFields] = useState<{ pos?: Position | null; selfLevel?: number | null }>({});
 
   const submit = async () => {
     setBusy(true);
@@ -27,7 +30,7 @@ export function AuthScreen() {
       else {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
         await updateProfile(cred.user, { displayName: name.trim() });
-        await saveUserName(cred.user.uid, name.trim(), team);
+        await saveUserName(cred.user.uid, name.trim(), { team, ...fields });
       }
     } catch {
       toast(mode === 'login' ? t('authError') : t('signupError'));
@@ -62,6 +65,7 @@ export function AuthScreen() {
             {mode === 'signup' && (
               <View style={{ marginTop: 12 }}>
                 <TeamPicker value={team} onChange={setTeam} />
+                <PlayerFields pos={fields.pos} selfLevel={fields.selfLevel} onChange={(p) => setFields({ ...fields, ...p })} />
               </View>
             )}
             <Btn

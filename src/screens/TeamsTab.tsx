@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { drawTeams, teamStrength } from '../draw';
-import { updateGame, useRsvps } from '../data';
+import { updateGame, useRsvps, saveResult } from '../data';
 import { useI18n } from '../i18n';
 import type { PlayerStat } from '../types';
 import { Avatar, Btn, Card, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
@@ -38,11 +38,11 @@ export function TeamsTab() {
     setBusy(true);
     try {
       const teams = drawTeams(
-        pool.map((r) => ({ uid: r.uid, rating: g.ratingOf(r.uid) })),
+        pool.map((r) => ({ uid: r.uid, rating: g.ratingOf(r.uid), pos: g.members[r.uid]?.pos })),
         count,
         balanced,
       );
-      await updateGame(g.gid, game.id, { teams, teamCount: teams.length, scores: teams.map(() => 0) });
+      await updateGame(g.gid, game.id, { teams, teamCount: teams.length, scores: teams.map(() => 0), resultAt: null });
       toast(t('teamsSaved'));
     } catch {
       toast(t('saveError'));
@@ -148,7 +148,7 @@ function ResultEditor() {
     try {
       const clean: Record<string, PlayerStat> = {};
       teams.flat().forEach((u) => (clean[u] = st(u)));
-      await updateGame(g.gid, game.id, { scores, stats: clean, ...(mvp ? { mvp } : {}) });
+      await saveResult(g.gid, game.id, { scores, stats: clean, ...(mvp ? { mvp } : {}) });
       toast(t('resultSaved'));
     } catch {
       toast(t('saveError'));
