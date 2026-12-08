@@ -156,7 +156,7 @@ FAIR TEAMS IN ONE TAP
 
 STATS & RANKING
 • Record the score, goals, assists and best player after each game
-• Season and all-time rankings: goals, assists, G+A, wins and MVPs
+• Season league table: points, wins, draws, losses and goal difference, plus top scorers, assists and MVPs
 • Free games: switch off payments for a casual kickabout
 • Show the team you support: clubs and national teams from all over the world
 • Game times always shown in your own time zone
@@ -205,7 +205,7 @@ SORTEIO DE TIMES
 
 ESTATÍSTICAS E RANKING
 • Lance placar, gols, assistências e o craque do jogo
-• Ranking da temporada e geral: gols, assistências, G+A, vitórias e craques
+• Campeonato da temporada: pontos, vitórias, empates, derrotas e saldo, mais artilharia, assistências e craques
 • Jogo grátis: desligue o pagamento quando a pelada for na faixa
 • Mostre seu time do coração: clubes e seleções do mundo todo
 • Horário do jogo sempre no seu fuso
@@ -250,7 +250,7 @@ EQUIPOS PAREJOS
 
 ESTADÍSTICAS Y RANKING
 • Marcador, goles, asistencias y mejor jugador
-• Ranking de la temporada e histórico
+• Campeonato de la temporada: puntos, victorias, empates, derrotas y diferencia de goles, más goleadores, asistencias y MVP
 • Partidos gratis: desactiva el pago cuando no se cobra
 • Muestra tu equipo: clubes y selecciones de todo el mundo
 • Horario del partido siempre en tu zona horaria

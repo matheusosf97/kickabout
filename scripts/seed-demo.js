@@ -28,12 +28,21 @@ const seed=async()=>{
  const day=24*3600e3;const base=new Date();base.setHours(19,30,0,0);
  const next=new Date(base.getTime()+((4-base.getDay()+7)%7||7)*day).getTime();
  // past games with results
- const past=[3,2,1].map(k=>next-k*7*day);
- const statsSets=[[[1,3,1],[2,1,2],[3,2,0],[5,1,1],[10,2,1],[13,1,0]],[[3,2,1],[1,1,0],[10,1,2],[5,0,2],[7,1,0],[2,2,1]],[[3,1,2],[10,2,0],[1,1,1],[13,2,1],[4,1,0],[0,1,2]]];
- for(let k=0;k<3;k++){const players=members.slice(0,14);const t1=players.filter((_,i)=>i%2==0),t2=players.filter((_,i)=>i%2==1);
-  const stats={};players.forEach(u=>stats[u]={goals:0,assists:0});statsSets[k].forEach(([i,g,a])=>stats[uid(i)]={goals:g,assists:a});
-  const ref=await db.collection(`groups/${gid}/games`).add({when:past[k],price:15,spots:14,format:7,place:'',notes:'',createdAt:1,createdBy:uid(0),teams:[{players:t1},{players:t2}],scores:[[6,4],[3,5],[7,7]][k],stats,mvp:uid([1,3,10][k]),resultAt:past[k]});
-  for(const u of players)await ref.collection('rsvps').doc(u).set({uid:u,going:true,at:1,status:'paid'});}
+ // past games with results: a weekly season with mixed teams, so the league table has a real story
+ let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+ const skill=i=>SELF[i%SELF.length]+(i===3?1:0);
+ const NPAST=8;const past=[...Array(NPAST)].map((_,k)=>next-(NPAST-k)*7*day);
+ for(let k=0;k<NPAST;k++){
+  const idx=[...Array(names.length).keys()].sort(()=>rnd()-0.5).slice(0,14);
+  const t1=idx.slice(0,7),t2=idx.slice(7);
+  const stats={};idx.forEach(i=>stats[uid(i)]={goals:0,assists:0});
+  const scores=[t1,t2].map(tm=>Math.round(2+rnd()*4+tm.reduce((a,i)=>a+skill(i),0)/7-3));
+  [t1,t2].forEach((tm,ti)=>{for(let n=0;n<scores[ti];n++){
+   const pick=()=>{const w=tm.map(i=>skill(i)**2);let r=rnd()*w.reduce((a,b)=>a+b,0);for(let j=0;j<tm.length;j++){r-=w[j];if(r<=0)return tm[j]}return tm[0]};
+   const sc=pick();stats[uid(sc)].goals++;if(rnd()<0.7){let as=pick();if(as!==sc)stats[uid(as)].assists++;}}});
+  const win=scores[0]>=scores[1]?t1:t2;const mvp=win.reduce((b,i)=>stats[uid(i)].goals+stats[uid(i)].assists>stats[uid(b)].goals+stats[uid(b)].assists?i:b,win[0]);
+  const ref=await db.collection(`groups/${gid}/games`).add({when:past[k],price:15,spots:14,format:7,place:'',notes:'',createdAt:1,createdBy:uid(0),teams:[{players:t1.map(uid)},{players:t2.map(uid)}],scores,stats,mvp:uid(mvp),resultAt:past[k]});
+  for(const i of idx)await ref.collection('rsvps').doc(uid(i)).set({uid:uid(i),going:true,at:1,status:'paid'});}
  const g=await db.collection(`groups/${gid}/games`).add({when:next,price:15,spots:14,format:7,place:'',notes:'Bring a light and a dark shirt',createdAt:2,createdBy:uid(0)});
  const st=['paid','review','paid','paid','review','paid','pending','paid','paid','review','paid','pending','paid','paid','pending'];
  for(let i=0;i<15;i++){const r={uid:uid(i),going:true,at:100+i,status:st[i]};if(st[i]==='review'||st[i]==='paid')Object.assign(r,{receiptUrl:'data:image/png;base64,iVBORw0KGgo=',receiptPath:'x.png',receiptAt:200+i});await g.collection('rsvps').doc(uid(i)).set(r)}
