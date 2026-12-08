@@ -64,7 +64,7 @@ function formatDate(when, l, timeZone) {
       month: 'short',
       hour: '2-digit',
       minute: '2-digit',
-      timeZone: timeZone || 'Australia/Sydney',
+      timeZone: timeZone || 'UTC',
     }).format(new Date(when));
   } catch {
     return new Date(when).toISOString().slice(0, 16).replace('T', ' ');

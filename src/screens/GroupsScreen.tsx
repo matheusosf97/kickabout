@@ -1,3 +1,4 @@
+import { getLocales } from 'expo-localization';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +18,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
   const groups = useMyGroups(user.uid);
   const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
   const [code, setCode] = useState('');
-  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: 'AUD', price: '', spots: '14', format: 7 });
+  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: getLocales()[0]?.currencyCode || 'USD', price: '', spots: '14', format: 7 });
   const [busy, setBusy] = useState(false);
   const [sureDel, setSureDel] = useState(false);
   const myName = user.displayName || user.email?.split('@')[0] || 'Player';

@@ -1,3 +1,6 @@
+import type { FavTeam } from './teams';
+export type { FavTeam };
+
 export type PayStatus = 'pending' | 'review' | 'paid' | 'rejected';
 
 export interface Group {
@@ -20,6 +23,7 @@ export interface Member {
   uid: string;
   name: string;
   joinedAt: number;
+  team?: FavTeam;
 }
 
 export interface PlayerStat {

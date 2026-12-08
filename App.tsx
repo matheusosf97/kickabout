@@ -27,7 +27,7 @@ function Root() {
   }, [user]);
   // idioma salvo no perfil para as notificações chegarem no idioma certo
   useEffect(() => {
-    if (user) setDoc(doc(db, 'users', user.uid), { lang }, { merge: true }).catch(() => {});
+    if (user) setDoc(doc(db, 'users', user.uid), { lang, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, { merge: true }).catch(() => {});
   }, [user, lang]);
   useEffect(
     () =>

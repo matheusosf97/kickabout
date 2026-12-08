@@ -76,7 +76,7 @@ exports.onGameCreated = onDocumentCreated('groups/{gid}/games/{gameId}', async (
   const users = await getUsers((group.members || []).filter((u) => u !== game.createdBy));
   await send(
     users,
-    (u) => ({ title: group.name, body: text('newGame', u.lang, { date: formatDate(game.when, u.lang, group.timeZone) }) }),
+    (u) => ({ title: group.name, body: text('newGame', u.lang, { date: formatDate(game.when, u.lang, u.timeZone || group.timeZone) }) }),
     { gid: group.id, gameId: event.params.gameId, tab: 'game' },
   );
 });
@@ -92,10 +92,10 @@ exports.onGameUpdated = onDocumentUpdated('groups/{gid}/games/{gameId}', async (
 
   if (after.teams && after.teams.length && !sameTeams(before.teams, after.teams)) {
     const users = await getUsers(players);
-    await send(users, (u) => ({ title: group.name, body: text('teamsOut', u.lang, { date: formatDate(after.when, u.lang, group.timeZone) }) }), data);
+    await send(users, (u) => ({ title: group.name, body: text('teamsOut', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), data);
   } else if (after.stats && !before.stats) {
     const users = await getUsers(players);
-    await send(users, (u) => ({ title: group.name, body: text('resultIn', u.lang, { date: formatDate(after.when, u.lang, group.timeZone) }) }), {
+    await send(users, (u) => ({ title: group.name, body: text('resultIn', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), {
       ...data,
       tab: 'ranking',
     });
@@ -112,7 +112,7 @@ exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{ui
   if (!group || !gameSnap.exists) return;
   const game = gameSnap.data();
   const data = { gid, gameId, tab: 'game' };
-  const date = (u) => formatDate(game.when, u.lang, group.timeZone);
+  const date = (u) => formatDate(game.when, u.lang, u.timeZone || group.timeZone);
   const prev = before ? before.status : null;
 
   // comprovante enviado -> organizadores
@@ -213,7 +213,7 @@ exports.onReportCreated = onDocumentCreated('groups/{gid}/reports/{reportId}', a
 });
 
 // 5) Lembrete ~24h antes para quem confirmou e ainda não pagou
-exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: 'Australia/Sydney' }, async () => {
+exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: 'UTC' }, async () => {
   const now = Date.now();
   const q = await db.collectionGroup('games').where('when', '>=', now).where('when', '<=', now + 24 * 3600 * 1000).get();
   for (const g of q.docs) {
@@ -230,7 +230,7 @@ exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: '
       .filter((r) => r.status === 'pending' || r.status === 'rejected')
       .map((r) => r.uid);
     const users = await getUsers(unpaid);
-    await send(users, (u) => ({ title: group.name, body: text('reminder', u.lang, { date: formatDate(game.when, u.lang, group.timeZone) }) }), {
+    await send(users, (u) => ({ title: group.name, body: text('reminder', u.lang, { date: formatDate(game.when, u.lang, u.timeZone || group.timeZone) }) }), {
       gid,
       gameId: g.id,
       tab: 'game',

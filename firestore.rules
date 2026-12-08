@@ -59,8 +59,11 @@ service cloud.firestore {
         allow read: if isMember(gid);
         allow create, update: if signedIn() && me() == uid
           && me() in getAfter(groupPath(gid)).data.members
-          && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
-          && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt', 'team'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && (!('team' in request.resource.data) || (request.resource.data.team is map
+            && request.resource.data.team.keys().hasOnly(['id', 'name', 'cc'])
+            && request.resource.data.team.name is string && request.resource.data.team.name.size() <= 60));
         allow delete: if signedIn() && (me() == uid || isAdmin(gid));
       }
 

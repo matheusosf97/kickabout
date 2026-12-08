@@ -3,6 +3,8 @@ import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
 import { saveUserName } from '../data';
+import { TeamPicker } from './TeamPicker';
+import type { FavTeam } from '../teams';
 import { useI18n } from '../i18n';
 import { Btn, Card, Field, H1, P, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
@@ -16,6 +18,7 @@ export function AuthScreen() {
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
+  const [team, setTeam] = useState<FavTeam | null>(null);
 
   const submit = async () => {
     setBusy(true);
@@ -24,7 +27,7 @@ export function AuthScreen() {
       else {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
         await updateProfile(cred.user, { displayName: name.trim() });
-        await saveUserName(cred.user.uid, name.trim());
+        await saveUserName(cred.user.uid, name.trim(), team);
       }
     } catch {
       toast(mode === 'login' ? t('authError') : t('signupError'));
@@ -56,6 +59,11 @@ export function AuthScreen() {
             {mode === 'signup' && <Field label={t('yourName')} value={name} onChangeText={setName} autoCapitalize="words" maxLength={30} />}
             <Field label={t('email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
             <Field label={t('password')} value={pass} onChangeText={setPass} secureTextEntry autoComplete={mode === 'login' ? 'password' : 'new-password'} />
+            {mode === 'signup' && (
+              <View style={{ marginTop: 12 }}>
+                <TeamPicker value={team} onChange={setTeam} />
+              </View>
+            )}
             <Btn
               title={mode === 'login' ? t('login') : t('signup')}
               kind="accent"

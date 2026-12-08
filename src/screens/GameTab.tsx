@@ -6,13 +6,14 @@ import * as Clipboard from 'expo-clipboard';
 import { createGame, deleteGame, reviewPayment, setGoing, uploadReceipt, useRsvps } from '../data';
 import { useI18n } from '../i18n';
 import type { Rsvp } from '../types';
+import { teamLabel } from '../teams';
 import { Avatar, Btn, Card, Field, H2, P, Row, money, useColors, useToast, brand } from '../ui';
 import { FormatPicker, GameChips, Pitch, StatusChip, statusTone } from './common';
 import { startOfToday, useG } from './GroupScreen';
 
 export function GameTab() {
   const g = useG();
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const c = useColors();
   const toast = useToast();
   const game = g.games.find((x) => x.id === g.selId) ?? null;
@@ -71,6 +72,7 @@ export function GameTab() {
         <Text style={{ flex: 1, color: c.ink, fontWeight: '600', fontSize: 16 }}>
           {i + 1}. {g.nameOf(r.uid)}
           {r.uid === g.me ? ` (${t('you')})` : ''}
+          {g.members[r.uid]?.team ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{teamLabel(g.members[r.uid].team, lang)}</Text> : null}
         </Text>
         {!free && <StatusChip s={r.status} />}
       </Row>
@@ -109,6 +111,7 @@ export function GameTab() {
               <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>
                 {new Date(game.when).toLocaleDateString(locale, { weekday: 'long' })}, {new Date(game.when).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
               </Text>
+              <VenueTime when={game.when} tz={g.group.timeZone} />
               <P muted>
                 {free ? t('free') : money(game.price, cur, locale)} · {t('confirmed')} {inList.length}/{cap}
                 {free ? '' : ` · ${t('paidCount')} ${going.filter((r) => r.status === 'paid').length}`}
@@ -329,4 +332,21 @@ function NewGame() {
       <Btn title={t('schedule')} kind="accent" loading={busy} onPress={save} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
     </Card>
   );
+}
+
+// O horário aparece no fuso de quem está vendo. Se o campo fica em outro fuso, mostra também o horário de lá.
+function VenueTime({ when, tz }: { when: number; tz?: string }) {
+  const { t, locale } = useI18n();
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz || !here || tz === here) return null;
+  const opts: Intl.DateTimeFormatOptions = { weekday: 'short', hour: '2-digit', minute: '2-digit' };
+  let there: string;
+  try {
+    there = new Date(when).toLocaleString(locale, { ...opts, timeZone: tz });
+  } catch {
+    return null;
+  }
+  if (there === new Date(when).toLocaleString(locale, opts)) return null;
+  const city = tz.split('/').pop()!.replace(/_/g, ' ');
+  return <P muted>🌍 {t('venueTime', { time: there, city })}</P>;
 }

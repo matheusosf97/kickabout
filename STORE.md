@@ -158,6 +158,8 @@ STATS & RANKING
 • Record the score, goals, assists and best player after each game
 • Season and all-time rankings: goals, assists, G+A, wins and MVPs
 • Free games: switch off payments for a casual kickabout
+• Show the team you support: clubs and national teams from all over the world
+• Game times always shown in your own time zone
 • Group kitty: split the cost of a new ball, or start a kitty for bibs and let everyone chip in
 
 GROUP CHAT
@@ -205,6 +207,8 @@ ESTATÍSTICAS E RANKING
 • Lance placar, gols, assistências e o craque do jogo
 • Ranking da temporada e geral: gols, assistências, G+A, vitórias e craques
 • Jogo grátis: desligue o pagamento quando a pelada for na faixa
+• Mostre seu time do coração: clubes e seleções do mundo todo
+• Horário do jogo sempre no seu fuso
 • Caixa do grupo: divida a bola nova entre a galera ou faça uma vaquinha para os coletes
 
 CHAT DO GRUPO
@@ -248,6 +252,8 @@ ESTADÍSTICAS Y RANKING
 • Marcador, goles, asistencias y mejor jugador
 • Ranking de la temporada e histórico
 • Partidos gratis: desactiva el pago cuando no se cobra
+• Muestra tu equipo: clubes y selecciones de todo el mundo
+• Horario del partido siempre en tu zona horaria
 • Caja del grupo: divide el costo de una pelota nueva o abre una colecta para los petos
 
 CHAT DEL GRUPO con opciones para denunciar y bloquear.

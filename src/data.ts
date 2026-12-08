@@ -5,8 +5,10 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -19,7 +21,7 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { deleteUser, User } from 'firebase/auth';
 import { db, storage } from './firebase';
-import type { Contrib, Expense, Game, Group, Member, Message, Rsvp, PayStatus } from './types';
+import type { Contrib, Expense, FavTeam, Game, Group, Member, Message, Rsvp, PayStatus } from './types';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -103,7 +105,7 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[] }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
@@ -116,8 +118,20 @@ export const setNotifyChat = (uid: string, on: boolean) => setDoc(doc(db, 'users
 
 // ---------- escrita ----------
 
-export async function saveUserName(uid: string, name: string) {
-  await setDoc(doc(db, 'users', uid), { name }, { merge: true });
+export async function saveUserName(uid: string, name: string, team?: FavTeam | null) {
+  await setDoc(doc(db, 'users', uid), team ? { name, team } : { name }, { merge: true });
+}
+
+// time do coração guardado no perfil; copiado para o membro em cada grupo para a galera ver
+async function myTeam(uid: string): Promise<FavTeam | null> {
+  const s = await getDoc(doc(db, 'users', uid)).catch(() => null);
+  return (s?.data()?.team as FavTeam) ?? null;
+}
+
+export async function setMyTeam(uid: string, team: FavTeam | null) {
+  await setDoc(doc(db, 'users', uid), { team: team ?? deleteField() }, { merge: true });
+  const groups = await getDocs(query(collection(db, 'groups'), where('members', 'array-contains', uid)));
+  await Promise.all(groups.docs.map((g) => updateDoc(doc(db, 'groups', g.id, 'members', uid), { team: team ?? deleteField() }).catch(() => {})));
 }
 
 export async function createGroup(uid: string, name: string, g: Partial<Group>) {
@@ -133,13 +147,14 @@ export async function createGroup(uid: string, name: string, g: Partial<Group>) 
     spots: g.spots ?? 14,
     format: g.format ?? 7,
     ownerId: uid,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Sydney',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     admins: [uid],
     members: [uid],
     code,
   });
   batch.set(doc(db, 'codes', code), { gid: gref.id });
-  batch.set(doc(db, 'groups', gref.id, 'members', uid), { name, joinedAt: Date.now() });
+  const team = await myTeam(uid);
+  batch.set(doc(db, 'groups', gref.id, 'members', uid), team ? { name, joinedAt: Date.now(), team } : { name, joinedAt: Date.now() });
   await batch.commit();
   return gref.id;
 }
@@ -149,7 +164,8 @@ export async function joinGroup(uid: string, name: string, code: string): Promis
   if (!c.exists()) return null;
   const gid = (c.data() as { gid: string }).gid;
   await updateDoc(doc(db, 'groups', gid), { members: arrayUnion(uid) });
-  await setDoc(doc(db, 'groups', gid, 'members', uid), { name, joinedAt: Date.now() }, { merge: true });
+  const team = await myTeam(uid);
+  await setDoc(doc(db, 'groups', gid, 'members', uid), team ? { name, joinedAt: Date.now(), team } : { name, joinedAt: Date.now() }, { merge: true });
   return gid;
 }
 

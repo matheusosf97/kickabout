@@ -4,7 +4,9 @@ import * as Clipboard from 'expo-clipboard';
 import { updateProfile } from 'firebase/auth';
 import { logout } from '../push';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
-import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setRating, updateGroup } from '../data';
+import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setMyTeam, setRating, updateGroup } from '../data';
+import { teamLabel, type FavTeam } from '../teams';
+import { TeamPicker } from './TeamPicker';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
@@ -13,11 +15,12 @@ import { FormatPicker } from './common';
 
 export function GroupTab() {
   const g = useG();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const c = useColors();
   const toast = useToast();
   const [edited, setName] = useState<string | null>(null);
   const name = edited ?? g.nameOf(g.me);
+  const [teamEdit, setTeamEdit] = useState<FavTeam | null | undefined>(undefined);
   const [f, setF] = useState({
     name: g.group.name,
     location: g.group.location,
@@ -90,6 +93,17 @@ export function GroupTab() {
         <Field label={t('yourName')} value={name} onChangeText={setName} maxLength={30} />
         <Btn title={t('save')} onPress={saveName} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
         <View style={{ marginTop: 18 }}>
+          <TeamPicker
+            value={teamEdit !== undefined ? teamEdit : (g.members[g.me]?.team ?? prefs.team ?? null)}
+            onChange={(tm) => {
+              setTeamEdit(tm);
+              setMyTeam(g.me, tm)
+                .then(() => toast(t('saved')))
+                .catch(() => toast(t('saveError')));
+            }}
+          />
+        </View>
+        <View style={{ marginTop: 18 }}>
           <LanguagePicker />
         </View>
         <Row style={{ justifyContent: 'space-between', marginTop: 16 }}>
@@ -145,6 +159,7 @@ export function GroupTab() {
                   {g.nameOf(u)}
                   {u === g.me ? ` (${t('you')})` : ''}
                   {adm ? ` · ${t('organiser')}` : ''}
+                  {g.members[u]?.team ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{teamLabel(g.members[u].team, lang)}</Text> : null}
                 </Text>
                 {g.isAdmin && <Stepper value={g.ratingOf(u)} min={1} max={5} onChange={(v) => setRating(g.gid, u, v).catch(() => toast(t('saveError')))} />}
               </Row>
