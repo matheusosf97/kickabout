@@ -1,0 +1,75 @@
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { auth } from '../firebase';
+import { saveUserName } from '../data';
+import { useI18n } from '../i18n';
+import { Btn, Card, Field, H1, P, useColors, useToast, brand } from '../ui';
+import { LanguagePicker } from './LanguagePicker';
+
+export function AuthScreen() {
+  const { t } = useI18n();
+  const c = useColors();
+  const toast = useToast();
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      if (mode === 'login') await signInWithEmailAndPassword(auth, email.trim(), pass);
+      else {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+        await updateProfile(cred.user, { displayName: name.trim() });
+        await saveUserName(cred.user.uid, name.trim());
+      }
+    } catch {
+      toast(mode === 'login' ? t('authError') : t('signupError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    if (!email.trim()) return toast(t('email') + '?');
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      toast(t('resetSent'));
+    } catch {
+      toast(t('authError'));
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <View style={{ backgroundColor: brand.green, paddingTop: 80, paddingBottom: 36, paddingHorizontal: 24 }}>
+          <Text style={{ fontSize: 54 }}>⚽</Text>
+          <H1 color="#fff">{t('appName')}</H1>
+          <P style={{ color: '#ffffffd0' }}>{t('tagline')}</P>
+        </View>
+        <View style={{ padding: 20, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+          <Card>
+            {mode === 'signup' && <Field label={t('yourName')} value={name} onChangeText={setName} autoCapitalize="words" maxLength={30} />}
+            <Field label={t('email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+            <Field label={t('password')} value={pass} onChangeText={setPass} secureTextEntry autoComplete={mode === 'login' ? 'password' : 'new-password'} />
+            <Btn
+              title={mode === 'login' ? t('login') : t('signup')}
+              kind="accent"
+              onPress={submit}
+              loading={busy}
+              disabled={!email || pass.length < 6 || (mode === 'signup' && !name.trim())}
+              style={{ marginTop: 16 }}
+            />
+            <Btn title={mode === 'login' ? t('noAccount') : t('haveAccount')} kind="ghost" onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ marginTop: 10, borderWidth: 0 }} />
+            {mode === 'login' && <Btn title={t('forgot')} kind="ghost" small onPress={reset} style={{ borderWidth: 0 }} />}
+          </Card>
+          <LanguagePicker />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

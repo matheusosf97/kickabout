@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// Regras de segurança do banco (Firestore).
+// - Só membros do grupo leem os dados do grupo.
+// - Só organizadores (admins) marcam jogos, sorteiam times, lançam gols e confirmam pagamentos.
+// - Cada jogador só altera a própria presença e o próprio comprovante, e nunca pode se marcar como "pago".
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function grp(gid) { return get(groupPath(gid)).data; }
+    function isMember(gid) { return signedIn() && me() in grp(gid).members; }
+    function isAdmin(gid) { return signedIn() && me() in grp(gid).admins; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // código de convite -> id do grupo
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && getAfter(groupPath(request.resource.data.gid)).data.ownerId == me()
+        && getAfter(groupPath(request.resource.data.gid)).data.code == code;
+    }
+
+    match /groups/{gid} {
+      allow read: if signedIn() && me() in resource.data.members;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == me()
+        && request.resource.data.admins == [me()]
+        && request.resource.data.members == [me()]
+        && request.resource.data.code is string;
+
+      allow update: if signedIn() && (
+        // organizador editando o grupo (não pode trocar dono nem código, nem remover o dono)
+        (me() in resource.data.admins
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.code == resource.data.code
+          && resource.data.ownerId in request.resource.data.admins
+          && resource.data.ownerId in request.resource.data.members)
+        // entrar no grupo com o código: só pode se adicionar
+        || (changed().hasOnly(['members'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet()))
+        // sair do grupo: só pode se remover (o dono não sai)
+        || (changed().hasOnly(['members', 'admins'])
+          && me() != resource.data.ownerId
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+          && request.resource.data.admins.toSet() == resource.data.admins.toSet().difference([me()].toSet()))
+      );
+
+      allow delete: if signedIn() && resource.data.ownerId == me();
+
+      match /members/{uid} {
+        allow read: if isMember(gid);
+        allow create, update: if signedIn() && me() == uid
+          && me() in getAfter(groupPath(gid)).data.members
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+        allow delete: if signedIn() && (me() == uid || isAdmin(gid));
+      }
+
+      // nível dos jogadores: só organizadores veem e editam
+      match /private/{docId} {
+        allow read, write: if isAdmin(gid);
+      }
+
+      match /games/{gameId} {
+        allow read: if isMember(gid);
+        allow write: if isAdmin(gid);
+
+        match /rsvps/{uid} {
+          allow read: if isMember(gid);
+          allow create: if isAdmin(gid) || (isMember(gid) && me() == uid
+            && request.resource.data.status in ['pending', 'review']);
+          allow update: if isAdmin(gid) || (isMember(gid) && me() == uid
+            && changed().hasOnly(['going', 'at', 'status', 'receiptUrl', 'receiptPath', 'receiptAt'])
+            && (request.resource.data.status == resource.data.status
+              || (request.resource.data.status == 'review'
+                && resource.data.status != 'paid'
+                && changed().hasAll(['receiptAt']))));
+          allow delete: if isAdmin(gid);
+        }
+      }
+
+      match /messages/{msgId} {
+        allow read: if isMember(gid);
+        allow create: if isMember(gid)
+          && request.resource.data.uid == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+        allow delete: if signedIn() && (resource.data.uid == me() || isAdmin(gid));
+      }
+    }
+  }
+}

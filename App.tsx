@@ -1,20 +1,54 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { auth, firebaseConfigured } from './src/firebase';
+import { I18nProvider, useI18n } from './src/i18n';
+import { brand, Card, P, ToastProvider } from './src/ui';
+import { AuthScreen } from './src/screens/AuthScreen';
+import { GroupsScreen } from './src/screens/GroupsScreen';
+import { GroupScreen } from './src/screens/GroupScreen';
+
+function Root() {
+  const { t } = useI18n();
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [gid, setGid] = useState<string | null>(null);
+  const exit = useCallback(() => setGid(null), []);
+
+  useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
+  useEffect(() => {
+    if (!user) setGid(null);
+  }, [user]);
+
+  if (!firebaseConfigured)
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+        <Card>
+          <P>{t('firebaseMissing')}</P>
+        </Card>
+      </View>
+    );
+  if (user === undefined)
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: brand.green }}>
+        <ActivityIndicator color="#fff" size="large" />
+      </View>
+    );
+  if (!user) return <AuthScreen />;
+  if (gid) return <GroupScreen gid={gid} user={user} onExit={exit} />;
+  return <GroupsScreen user={user} onOpen={setGid} />;
+}
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <I18nProvider>
+        <ToastProvider>
+          <StatusBar style="light" />
+          <Root />
+        </ToastProvider>
+      </I18nProvider>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

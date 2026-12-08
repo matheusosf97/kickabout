@@ -1,0 +1,151 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { signOut, User } from 'firebase/auth';
+import { auth } from '../firebase';
+import { createGroup, deleteAccount, joinGroup, useMyGroups } from '../data';
+import { useI18n } from '../i18n';
+import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
+import { LanguagePicker } from './LanguagePicker';
+
+export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: string) => void }) {
+  const { t } = useI18n();
+  const c = useColors();
+  const toast = useToast();
+  const ins = useSafeAreaInsets();
+  const groups = useMyGroups(user.uid);
+  const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
+  const [code, setCode] = useState('');
+  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: 'AUD', price: '', spots: '14' });
+  const [busy, setBusy] = useState(false);
+  const [sureDel, setSureDel] = useState(false);
+  const myName = user.displayName || user.email?.split('@')[0] || 'Player';
+
+  const doCreate = async () => {
+    setBusy(true);
+    try {
+      const gid = await createGroup(user.uid, myName, {
+        name: f.name.trim(),
+        location: f.location.trim(),
+        payInfo: f.payInfo.trim(),
+        currency: f.currency.trim().toUpperCase() || 'AUD',
+        price: Number(f.price.replace(',', '.')) || 0,
+        spots: Number(f.spots) || 14,
+      });
+      setMode('none');
+      onOpen(gid);
+    } catch {
+      toast(t('saveError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const doJoin = async () => {
+    setBusy(true);
+    try {
+      const gid = await joinGroup(user.uid, myName, code);
+      if (!gid) toast(t('codeNotFound'));
+      else {
+        setMode('none');
+        onOpen(gid);
+      }
+    } catch {
+      toast(t('codeNotFound'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 20, paddingBottom: 22, paddingHorizontal: 20 }}>
+        <P style={{ color: '#ffffffc0' }}>⚽ {t('appName')}</P>
+        <H1 color="#fff">{t('myGroups')}</H1>
+      </View>
+      <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+        {groups === null ? null : groups.length === 0 && mode === 'none' ? (
+          <Card>
+            <P muted>{t('noGroups')}</P>
+          </Card>
+        ) : (
+          groups.map((g) => (
+            <Pressable key={g.id} onPress={() => onOpen(g.id)}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Avatar name={g.name} size={46} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.ink, fontSize: 18, fontWeight: '800' }}>{g.name}</Text>
+                  {!!g.location && <P muted>📍 {g.location}</P>}
+                  <P muted>{t('members', { n: g.members.length })}</P>
+                </View>
+                <Text style={{ color: c.mut, fontSize: 22 }}>›</Text>
+              </Card>
+            </Pressable>
+          ))
+        )}
+
+        {mode === 'none' && (
+          <Row style={{ marginBottom: 20 }}>
+            <Btn title={t('createGroup')} kind="accent" onPress={() => setMode('create')} style={{ flexGrow: 1 }} />
+            <Btn title={t('joinGroup')} kind="ghost" onPress={() => setMode('join')} style={{ flexGrow: 1 }} />
+          </Row>
+        )}
+
+        {mode === 'join' && (
+          <Card>
+            <H2>{t('joinGroup')}</H2>
+            <Field label={t('inviteCode')} value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" maxLength={6} placeholder="ABC123" />
+            <Row style={{ marginTop: 14 }}>
+              <Btn title={t('join')} onPress={doJoin} loading={busy} disabled={code.trim().length < 6} />
+              <Btn title={t('cancel')} kind="ghost" onPress={() => setMode('none')} />
+            </Row>
+          </Card>
+        )}
+
+        {mode === 'create' && (
+          <Card>
+            <H2>{t('createGroup')}</H2>
+            <Field label={t('groupName')} value={f.name} onChangeText={(v) => setF({ ...f, name: v })} maxLength={60} />
+            <Field label={t('location')} value={f.location} onChangeText={(v) => setF({ ...f, location: v })} maxLength={160} />
+            <Field label={t('payInfo')} value={f.payInfo} onChangeText={(v) => setF({ ...f, payInfo: v })} maxLength={200} multiline style={{ minHeight: 60, paddingTop: 10 }} />
+            <Row style={{ alignItems: 'flex-start' }}>
+              <View style={{ flex: 1, minWidth: 90 }}>
+                <Field label={t('currency')} value={f.currency} onChangeText={(v) => setF({ ...f, currency: v })} maxLength={3} autoCapitalize="characters" />
+              </View>
+              <View style={{ flex: 1, minWidth: 90 }}>
+                <Field label={t('defaultPrice')} value={f.price} onChangeText={(v) => setF({ ...f, price: v })} keyboardType="decimal-pad" />
+              </View>
+              <View style={{ flex: 1, minWidth: 90 }}>
+                <Field label={t('defaultSpots')} value={f.spots} onChangeText={(v) => setF({ ...f, spots: v })} keyboardType="number-pad" />
+              </View>
+            </Row>
+            <Row style={{ marginTop: 14 }}>
+              <Btn title={t('create')} kind="accent" onPress={doCreate} loading={busy} disabled={!f.name.trim()} />
+              <Btn title={t('cancel')} kind="ghost" onPress={() => setMode('none')} />
+            </Row>
+          </Card>
+        )}
+
+        <Card>
+          <LanguagePicker />
+          <Row style={{ marginTop: 16 }}>
+            <Btn title={t('logout')} kind="ghost" small onPress={() => signOut(auth)} />
+            <Btn
+              title={sureDel ? t('deleteAccountConfirm') : t('deleteAccount')}
+              kind="danger"
+              small
+              onPress={async () => {
+                if (!sureDel) return setSureDel(true);
+                try {
+                  await deleteAccount(user, groups ?? []);
+                } catch (e: any) {
+                  toast(e?.code === 'auth/requires-recent-login' ? t('reloginNeeded') : t('saveError'));
+                  setSureDel(false);
+                }
+              }}
+            />
+          </Row>
+        </Card>
+      </View>
+    </ScrollView>
+  );
+}

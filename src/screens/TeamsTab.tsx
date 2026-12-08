@@ -1,0 +1,190 @@
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { drawTeams, teamStrength } from '../draw';
+import { updateGame, useRsvps } from '../data';
+import { useI18n } from '../i18n';
+import type { PlayerStat } from '../types';
+import { Avatar, Btn, Card, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
+import { GameChips } from './common';
+import { useG } from './GroupScreen';
+
+const TEAM_COLORS = ['#FF6A1F', '#1C7A3C', '#2F6FDE', '#8A3FFC', '#D72660', '#111827'];
+
+export function TeamsTab() {
+  const g = useG();
+  const { t } = useI18n();
+  const c = useColors();
+  const toast = useToast();
+  const game = g.games.find((x) => x.id === g.selId) ?? null;
+  const rsvps = useRsvps(g.gid, game?.id ?? null);
+  const [count, setCount] = useState(2);
+  const [onlyPaid, setOnlyPaid] = useState(false);
+  const [balanced, setBalanced] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const going = Object.values(rsvps)
+    .filter((r) => r.going)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, game?.spots ?? 14);
+  const pool = going.filter((r) => !onlyPaid || r.status === 'paid');
+
+  const draw = async () => {
+    if (!game || pool.length < 2) return toast(t('notEnough'));
+    setBusy(true);
+    try {
+      const teams = drawTeams(
+        pool.map((r) => ({ uid: r.uid, rating: g.ratingOf(r.uid) })),
+        count,
+        balanced,
+      );
+      await updateGame(g.gid, game.id, { teams, teamCount: teams.length, scores: teams.map(() => 0) });
+      toast(t('teamsSaved'));
+    } catch {
+      toast(t('saveError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+      <GameChips />
+      {!game ? (
+        <Card>
+          <P muted>{t('noGame')}</P>
+        </Card>
+      ) : (
+        <>
+          {g.isAdmin && (
+            <Card>
+              <H2>{t('drawTitle')}</H2>
+              <P muted>{t('drawHint')}</P>
+              <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+                <P>{t('numTeams')}</P>
+                <Stepper value={count} onChange={setCount} min={2} max={6} />
+              </Row>
+              <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
+                <P>{t('onlyPaid')}</P>
+                <Switch value={onlyPaid} onValueChange={setOnlyPaid} trackColor={{ true: brand.green }} />
+              </Row>
+              <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
+                <P>{t('balanced')}</P>
+                <Switch value={balanced} onValueChange={setBalanced} trackColor={{ true: brand.green }} />
+              </Row>
+              <P muted style={{ marginTop: 6 }}>
+                {t('confirmed')}: {pool.length}
+              </P>
+              <Btn title={game.teams?.length ? t('redraw') : t('drawNow')} kind="accent" loading={busy} disabled={pool.length < 2} onPress={draw} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+            </Card>
+          )}
+
+          {!game.teams?.length ? (
+            <Card>
+              <P muted>{t('noTeamsYet')}</P>
+            </Card>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+              {game.teams.map((team, i) => (
+                <View key={i} style={{ flexGrow: 1, flexBasis: 220, backgroundColor: c.card, borderRadius: 16, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
+                  <View style={{ backgroundColor: TEAM_COLORS[i % TEAM_COLORS.length], padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18 }}>{t('team', { n: i + 1 })}</Text>
+                    {game.stats ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 24 }}>{game.scores?.[i] ?? 0}</Text> : null}
+                  </View>
+                  <View style={{ padding: 12, gap: 8 }}>
+                    {team.map((u) => (
+                      <Row key={u} style={{ flexWrap: 'nowrap' }}>
+                        <Avatar name={g.nameOf(u)} size={30} />
+                        <Text style={{ color: c.ink, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                          {g.nameOf(u)}
+                          {game.mvp === u ? ' ⭐' : ''}
+                        </Text>
+                        {game.stats?.[u] && (game.stats[u].goals || game.stats[u].assists) ? (
+                          <Text style={{ color: c.mut, fontSize: 13 }}>
+                            ⚽{game.stats[u].goals} 🅰️{game.stats[u].assists}
+                          </Text>
+                        ) : null}
+                      </Row>
+                    ))}
+                    {g.isAdmin && <P muted>{t('strength', { n: teamStrength(team, g.ratingOf) })}</P>}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {g.isAdmin && !!game.teams?.length && <ResultEditor key={game.id} />}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function ResultEditor() {
+  const g = useG();
+  const { t } = useI18n();
+  const c = useColors();
+  const toast = useToast();
+  const game = g.games.find((x) => x.id === g.selId)!;
+  const teams = game.teams ?? [];
+  const [scores, setScores] = useState<number[]>(teams.map((_, i) => game.scores?.[i] ?? 0));
+  const [stats, setStats] = useState<Record<string, PlayerStat>>(game.stats ?? {});
+  const [mvp, setMvp] = useState<string | undefined>(game.mvp);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setScores(teams.map((_, i) => game.scores?.[i] ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teams.length]);
+
+  const st = (u: string) => stats[u] ?? { goals: 0, assists: 0 };
+  const setSt = (u: string, k: keyof PlayerStat, v: number) => setStats({ ...stats, [u]: { ...st(u), [k]: v } });
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const clean: Record<string, PlayerStat> = {};
+      teams.flat().forEach((u) => (clean[u] = st(u)));
+      await updateGame(g.gid, game.id, { scores, stats: clean, ...(mvp ? { mvp } : {}) });
+      toast(t('resultSaved'));
+    } catch {
+      toast(t('saveError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <H2>{t('resultTitle')}</H2>
+      <Text style={{ color: c.ink, fontWeight: '700', marginTop: 6 }}>{t('score')}</Text>
+      {teams.map((_, i) => (
+        <Row key={i} style={{ justifyContent: 'space-between', marginTop: 6 }}>
+          <P>{t('team', { n: i + 1 })}</P>
+          <Stepper value={scores[i] ?? 0} onChange={(v) => setScores(scores.map((s, j) => (j === i ? v : s)))} />
+        </Row>
+      ))}
+      <Row style={{ marginTop: 16, justifyContent: 'flex-end', gap: 26, paddingRight: 4 }}>
+        <Text style={{ color: c.mut, fontWeight: '700' }}>{t('goals')}</Text>
+        <Text style={{ color: c.mut, fontWeight: '700' }}>{t('assists')}</Text>
+      </Row>
+      {teams.flat().map((u) => (
+        <View key={u} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Pressable onPress={() => setMvp(mvp === u ? undefined : u)} style={{ flex: 1, minWidth: 120, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
+              <Text style={{ fontSize: 16, opacity: mvp === u ? 1 : 0.25 }}>⭐</Text>
+              <Text style={{ color: c.ink, fontWeight: '600' }} numberOfLines={1}>
+                {g.nameOf(u)}
+              </Text>
+            </Pressable>
+            <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
+              <Stepper value={st(u).goals} onChange={(v) => setSt(u, 'goals', v)} />
+              <Stepper value={st(u).assists} onChange={(v) => setSt(u, 'assists', v)} />
+            </Row>
+          </Row>
+        </View>
+      ))}
+      <P muted style={{ marginTop: 8 }}>⭐ = {t('mvp')}</P>
+      <Btn title={t('saveResult')} kind="accent" loading={busy} onPress={save} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+    </Card>
+  );
+}

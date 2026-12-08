@@ -1,0 +1,99 @@
+# Pelada ⚽ — app para organizar o futebol da galera
+
+App para iPhone e Android, feito com Expo (React Native) e Firebase.
+
+- **Login próprio** com e-mail e senha. Ninguém precisa de conta em outro serviço.
+- **Idiomas:** português, English e español. Cada pessoa escolhe o seu, e o app já abre no idioma do celular.
+- **Grupos:** crie sua pelada com nome, local, dados de pagamento (PayID, Pix, conta…), moeda e valor. A galera entra com um código de 6 letras.
+- **Jogos:** o organizador marca data, hora, valor e vagas. Cada um confirma presença, e quem passa do limite vai para a lista de espera.
+- **Comprovantes:** o jogador envia a foto do comprovante. O organizador abre, confirma ou recusa, ou marca "pago em dinheiro". O jogador nunca consegue se marcar como pago sozinho.
+- **Sorteio de times:** escolha de 2 a 6 times, se entram só os que pagaram, e se o sorteio deve equilibrar pelo nível (1 a 5) de cada jogador. Só os organizadores veem os níveis.
+- **Resultado e ranking:** depois do jogo, o organizador lança o placar, os gols, as assistências e o craque do jogo. O ranking mostra gols, assistências, G+A, vitórias, craques e jogos, por temporada ou no histórico geral.
+- **Chat** do grupo em tempo real.
+- **Organizadores:** o dono do grupo pode transformar outros jogadores em organizadores.
+
+---
+
+## 1. Criar o Firebase (grátis)
+
+1. Entre em <https://console.firebase.google.com> e clique em **Adicionar projeto**.
+2. Ative o **Authentication** e, em *Sign-in method*, ligue **E-mail/senha**.
+3. Crie o **Firestore Database** em modo produção, na região `australia-southeast1` (Sydney).
+4. Crie o **Storage**, na mesma região.
+5. Vá em **Configurações do projeto → Seus apps → Web (</>)**, registre um app e copie a configuração.
+6. Copie `.env.example` para `.env` e cole os valores.
+7. Publique as regras de segurança:
+   ```bash
+   npm i -g firebase-tools
+   firebase login
+   firebase use --add          # escolha o projeto
+   firebase deploy --only firestore:rules,storage
+   ```
+
+> O Storage pode exigir o plano **Blaze** (pago conforme o uso). Para um grupo de pelada, o uso fica dentro da cota gratuita: na prática, custo zero. Vale colocar um alerta de orçamento de US$1 no Google Cloud.
+
+## 2. Rodar no seu celular para testar
+
+```bash
+npm install
+npx expo start
+```
+
+O app usa módulos nativos (seletor de data, galeria de fotos), então o ideal é testar com um *development build*:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --profile development --platform android   # ou ios
+```
+
+Para Android, dá para gerar um APK e mandar direto para a galera, sem passar pela loja:
+
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
+
+## 3. Publicar nas lojas
+
+Antes, troque `com.suapelada.app` em `app.json` (campos `ios.bundleIdentifier` e `android.package`) por um identificador seu, e escolha o nome do app em `expo.name`.
+
+**Google Play** (taxa única de US$25):
+1. Crie a conta em <https://play.google.com/console>.
+2. Rode `npx eas-cli@latest build --profile production --platform android`.
+3. Rode `npx eas-cli@latest submit --platform android`, ou envie o `.aab` pelo console.
+4. Preencha a ficha da loja (descrição, prints, política de privacidade) e a classificação de conteúdo.
+
+**App Store** (US$99 por ano):
+1. Crie a conta em <https://developer.apple.com>.
+2. Rode `npx eas-cli@latest build --profile production --platform ios`. O EAS cuida dos certificados.
+3. Rode `npx eas-cli@latest submit --platform ios`. O app vai para o TestFlight, e daí você manda para revisão.
+4. A Apple exige uma **política de privacidade** (link na ficha da loja). A exclusão de conta já está no app, na tela "Meus grupos".
+
+Não precisa ter Mac: o EAS compila na nuvem.
+
+## 4. Testar localmente com o emulador do Firebase
+
+```bash
+firebase emulators:start --only auth,firestore,storage --project demo-pelada
+EXPO_PUBLIC_USE_EMULATORS=1 EXPO_PUBLIC_FIREBASE_API_KEY=demo EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-pelada \
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-pelada.appspot.com npx expo start --web
+```
+
+## Estrutura
+
+```
+App.tsx                  entrada: login → lista de grupos → grupo
+src/firebase.ts          conexão com o Firebase
+src/i18n.tsx             traduções PT / EN / ES
+src/data.ts              leitura e escrita no banco
+src/draw.ts              algoritmo do sorteio equilibrado
+src/screens/             telas (Jogo, Times, Ranking, Chat, Grupo…)
+firestore.rules          quem pode ler e escrever o quê
+storage.rules            regras dos comprovantes
+```
+
+Para adicionar um idioma, copie o bloco `es` em `src/i18n.tsx`, traduza e inclua o novo idioma em `LANGS`.
+
+## Próximos passos sugeridos antes de publicar
+
+- Uma **política de privacidade** (pode ser uma página simples).
+- **Notificações push** quando sair jogo novo ou um comprovante for aprovado (expo-notifications).

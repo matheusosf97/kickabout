@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Comprovantes: cada jogador só envia o próprio arquivo (imagem ou PDF, até 10 MB),
+// e só membros do grupo conseguem ver.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /receipts/{gid}/{gameId}/{file} {
+      function members() {
+        return firestore.get(/databases/(default)/documents/groups/$(gid)).data.members;
+      }
+      allow read: if request.auth != null && request.auth.uid in members();
+      allow create: if request.auth != null
+        && request.auth.uid in members()
+        && file.matches(request.auth.uid + '-.*')
+        && request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
+  }
+}
