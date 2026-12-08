@@ -3,8 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 
 const en = {
-  appName: 'Pelada',
+  appName: 'Kickabout',
   tagline: 'Your weekly game, organised.',
+  fieldSize: 'Field size',
+  formatLabel: '{n}-a-side',
+  formatHint: '{n} players per team',
   // auth
   login: 'Log in',
   signup: 'Create account',
@@ -158,8 +161,11 @@ export type Dict = typeof en;
 export type Key = keyof Dict;
 
 const pt: Dict = {
-  appName: 'Pelada',
+  appName: 'Kickabout',
   tagline: 'Sua pelada organizada.',
+  fieldSize: 'Tamanho do campo',
+  formatLabel: 'Campo de {n}',
+  formatHint: '{n} jogadores por time',
   login: 'Entrar',
   signup: 'Criar conta',
   email: 'E-mail',
@@ -301,8 +307,11 @@ const pt: Dict = {
 };
 
 const es: Dict = {
-  appName: 'Pelada',
+  appName: 'Kickabout',
   tagline: 'Tu partido semanal, organizado.',
+  fieldSize: 'Tamaño de cancha',
+  formatLabel: 'Fútbol {n}',
+  formatHint: '{n} jugadores por equipo',
   login: 'Entrar',
   signup: 'Crear cuenta',
   email: 'Correo',

@@ -7,6 +7,7 @@ import { createGroup, deleteAccount, joinGroup, useMyGroups } from '../data';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
+import { FormatPicker } from './common';
 
 export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: string) => void }) {
   const { t } = useI18n();
@@ -16,7 +17,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
   const groups = useMyGroups(user.uid);
   const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
   const [code, setCode] = useState('');
-  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: 'AUD', price: '', spots: '14' });
+  const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: 'AUD', price: '', spots: '14', format: 7 });
   const [busy, setBusy] = useState(false);
   const [sureDel, setSureDel] = useState(false);
   const myName = user.displayName || user.email?.split('@')[0] || 'Player';
@@ -31,6 +32,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
         currency: f.currency.trim().toUpperCase() || 'AUD',
         price: Number(f.price.replace(',', '.')) || 0,
         spots: Number(f.spots) || 14,
+        format: f.format,
       });
       setMode('none');
       onOpen(gid);
@@ -107,6 +109,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
             <Field label={t('groupName')} value={f.name} onChangeText={(v) => setF({ ...f, name: v })} maxLength={60} />
             <Field label={t('location')} value={f.location} onChangeText={(v) => setF({ ...f, location: v })} maxLength={160} />
             <Field label={t('payInfo')} value={f.payInfo} onChangeText={(v) => setF({ ...f, payInfo: v })} maxLength={200} multiline style={{ minHeight: 60, paddingTop: 10 }} />
+            <FormatPicker value={f.format} onChange={(n) => setF({ ...f, format: n, spots: String(n * 2) })} />
             <Row style={{ alignItems: 'flex-start' }}>
               <View style={{ flex: 1, minWidth: 90 }}>
                 <Field label={t('currency')} value={f.currency} onChangeText={(v) => setF({ ...f, currency: v })} maxLength={3} autoCapitalize="characters" />

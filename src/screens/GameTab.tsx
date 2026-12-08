@@ -7,7 +7,7 @@ import { createGame, deleteGame, reviewPayment, setGoing, uploadReceipt, useRsvp
 import { useI18n } from '../i18n';
 import type { Rsvp } from '../types';
 import { Avatar, Btn, Card, Field, H2, P, Row, money, useColors, useToast, brand } from '../ui';
-import { GameChips, Pitch, StatusChip, statusTone } from './common';
+import { FormatPicker, GameChips, Pitch, StatusChip, statusTone } from './common';
 import { startOfToday, useG } from './GroupScreen';
 
 export function GameTab() {
@@ -112,6 +112,7 @@ export function GameTab() {
                 {money(game.price, cur, locale)} · {t('confirmed')} {inList.length}/{cap} · {t('paidCount')} {going.filter((r) => r.status === 'paid').length}
                 {wait.length ? ` · ${t('waitlist')} ${wait.length}` : ''}
               </P>
+              {!!game.format && <P muted>🥅 {t('formatLabel', { n: game.format })}</P>}
               {!!game.place && <P muted>📍 {game.place}</P>}
               {!!game.notes && <P muted>{game.notes}</P>}
             </View>
@@ -219,6 +220,7 @@ function NewGame() {
   const [when, setWhen] = useState(init);
   const [price, setPrice] = useState(String(g.group.price || ''));
   const [spots, setSpots] = useState(String(g.group.spots || 14));
+  const [format, setFormat] = useState(g.group.format ?? 7);
   const [place, setPlace] = useState('');
   const [notes, setNotes] = useState('');
   const [show, setShow] = useState<'date' | 'time' | null>(null);
@@ -231,6 +233,7 @@ function NewGame() {
         when: when.getTime(),
         price: Number(price.replace(',', '.')) || 0,
         spots: Math.max(2, Number(spots) || 14),
+        format,
         place: place.trim(),
         notes: notes.trim(),
       });
@@ -296,6 +299,7 @@ function NewGame() {
         />
       )}
       {show && Platform.OS === 'ios' && <Btn small title="OK" onPress={() => setShow(null)} style={{ alignSelf: 'flex-end' }} />}
+      <FormatPicker value={format} onChange={(n) => { setFormat(n); setSpots(String(n * 2)); }} />
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 120 }}>
           <Field label={`${t('price')} (${g.group.currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />

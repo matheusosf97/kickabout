@@ -1,10 +1,13 @@
-# Pelada ⚽ — app para organizar o futebol da galera
+# Kickabout ⚽ — app para organizar a pelada da galera
+
+*Kickabout* é como se chama uma pelada informal em inglês (Austrália e Reino Unido).
 
 App para iPhone e Android, feito com Expo (React Native) e Firebase.
 
 - **Login próprio** com e-mail e senha. Ninguém precisa de conta em outro serviço.
 - **Idiomas:** português, English e español. Cada pessoa escolhe o seu, e o app já abre no idioma do celular.
 - **Grupos:** crie sua pelada com nome, local, dados de pagamento (PayID, Pix, conta…), moeda e valor. A galera entra com um código de 6 letras.
+- **Tamanho do campo:** futsal (5), 6, society (7), 8, 9 ou campo (11) por jogo. As vagas e o sorteio se ajustam sozinhos (ex.: campo de 7 → 14 vagas, 2 times).
 - **Jogos:** o organizador marca data, hora, valor e vagas. Cada um confirma presença, e quem passa do limite vai para a lista de espera.
 - **Comprovantes:** o jogador envia a foto do comprovante. O organizador abre, confirma ou recusa, ou marca "pago em dinheiro". O jogador nunca consegue se marcar como pago sozinho.
 - **Sorteio de times:** escolha de 2 a 6 times, se entram só os que pagaram, e se o sorteio deve equilibrar pelo nível (1 a 5) de cada jogador. Só os organizadores veem os níveis.
@@ -54,7 +57,7 @@ npx eas-cli@latest build --profile preview --platform android
 
 ## 3. Publicar nas lojas
 
-Antes, troque `com.suapelada.app` em `app.json` (campos `ios.bundleIdentifier` e `android.package`) por um identificador seu, e escolha o nome do app em `expo.name`.
+Antes, confira `com.kickaboutapp.mobile` em `app.json` (campos `ios.bundleIdentifier` e `android.package`) (precisa ser único nas lojas; troque se já existir). O nome exibido fica em `expo.name` e em `appName` no `src/i18n.tsx`. Antes de publicar, pesquise nas lojas se já existe outro app chamado "Kickabout".
 
 **Google Play** (taxa única de US$25):
 1. Crie a conta em <https://play.google.com/console>.

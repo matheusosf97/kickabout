@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useI18n } from '../i18n';
 import type { PayStatus, Rsvp } from '../types';
-import { Avatar, Chip, useColors, brand } from '../ui';
+import { Avatar, Chip, P, Segmented, useColors, brand } from '../ui';
 import { startOfToday, useG } from './GroupScreen';
 
 export function GameChips() {
@@ -89,6 +89,20 @@ export function Pitch({ players, spots }: { players: Rsvp[]; spots: number }) {
         {side(slots.filter((_, i) => i % 2 === 0).slice(0, half))}
         {side(slots.filter((_, i) => i % 2 === 1))}
       </View>
+    </View>
+  );
+}
+
+export const FORMATS = [5, 6, 7, 8, 9, 11];
+
+// Tamanho do campo = jogadores por time (5 futsal, 7 society, 11 campo...)
+export function FormatPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const { t } = useI18n();
+  return (
+    <View style={{ marginTop: 12, gap: 6 }}>
+      <P muted>{t('fieldSize')}</P>
+      <Segmented value={String(value)} onChange={(v) => onChange(Number(v))} options={FORMATS.map((n) => ({ v: String(n), label: t('formatLabel', { n }) }))} />
+      <P muted>{t('formatHint', { n: value })}</P>
     </View>
   );
 }

@@ -118,6 +118,7 @@ export async function createGroup(uid: string, name: string, g: Partial<Group>) 
     currency: g.currency ?? 'AUD',
     price: g.price ?? 0,
     spots: g.spots ?? 14,
+    format: g.format ?? 7,
     ownerId: uid,
     admins: [uid],
     members: [uid],

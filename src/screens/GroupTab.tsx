@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
 import { useG } from './GroupScreen';
+import { FormatPicker } from './common';
 
 export function GroupTab() {
   const g = useG();
@@ -22,6 +23,7 @@ export function GroupTab() {
     currency: g.group.currency,
     price: String(g.group.price ?? ''),
     spots: String(g.group.spots ?? 14),
+    format: g.group.format ?? 7,
   });
   const [sure, setSure] = useState<string | null>(null);
 
@@ -54,6 +56,7 @@ export function GroupTab() {
         currency: f.currency.trim().toUpperCase() || 'AUD',
         price: Number(f.price.replace(',', '.')) || 0,
         spots: Number(f.spots) || 14,
+        format: f.format,
       }),
     );
 
@@ -96,6 +99,7 @@ export function GroupTab() {
           <Field label={t('groupName')} value={f.name} onChangeText={(v) => setF({ ...f, name: v })} maxLength={60} />
           <Field label={t('location')} value={f.location} onChangeText={(v) => setF({ ...f, location: v })} maxLength={160} />
           <Field label={t('payInfo')} value={f.payInfo} onChangeText={(v) => setF({ ...f, payInfo: v })} maxLength={200} multiline style={{ minHeight: 60, paddingTop: 10 }} />
+          <FormatPicker value={f.format} onChange={(n) => setF({ ...f, format: n, spots: String(n * 2) })} />
           <Row style={{ alignItems: 'flex-start' }}>
             <View style={{ flex: 1, minWidth: 90 }}>
               <Field label={t('currency')} value={f.currency} onChangeText={(v) => setF({ ...f, currency: v })} maxLength={3} autoCapitalize="characters" />

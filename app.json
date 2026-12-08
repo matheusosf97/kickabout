@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Pelada",
-    "slug": "pelada",
-    "scheme": "pelada",
+    "name": "Kickabout",
+    "slug": "kickabout",
+    "scheme": "kickabout",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,14 +14,14 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.suapelada.app",
+      "bundleIdentifier": "com.kickaboutapp.mobile",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Used to attach your payment receipt.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.suapelada.app",
+      "package": "com.kickaboutapp.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#1C7A3C",
         "foregroundImage": "./assets/android-icon-foreground.png",

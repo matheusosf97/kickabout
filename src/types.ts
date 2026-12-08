@@ -8,6 +8,7 @@ export interface Group {
   currency: string; // AUD, BRL, EUR...
   price: number;
   spots: number;
+  format?: number; // jogadores por time: 5 (futsal), 7 (society), 11 (campo)...
   ownerId: string;
   admins: string[];
   members: string[];
@@ -30,6 +31,7 @@ export interface Game {
   when: number; // epoch ms
   price: number;
   spots: number;
+  format?: number;
   place: string;
   notes: string;
   createdAt: number;

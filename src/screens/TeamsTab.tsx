@@ -27,6 +27,12 @@ export function TeamsTab() {
     .sort((a, b) => a.at - b.at)
     .slice(0, game?.spots ?? 14);
   const pool = going.filter((r) => !onlyPaid || r.status === 'paid');
+  const fmt = game?.format ?? g.group.format;
+  // sugere quantos times cabem: ex. 14 jogadores no campo de 7 = 2 times; 15 no futsal (5) = 3 times
+  useEffect(() => {
+    if (fmt && pool.length) setCount(Math.min(6, Math.max(2, Math.floor(pool.length / fmt))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fmt, pool.length]);
 
   const draw = async () => {
     if (!game || pool.length < 2) return toast(t('notEnough'));
@@ -59,6 +65,7 @@ export function TeamsTab() {
             <Card>
               <H2>{t('drawTitle')}</H2>
               <P muted>{t('drawHint')}</P>
+              {!!fmt && <P muted>🥅 {t('formatLabel', { n: fmt })} · {t('formatHint', { n: fmt })}</P>}
               <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
                 <P>{t('numTeams')}</P>
                 <Stepper value={count} onChange={setCount} min={2} max={6} />
