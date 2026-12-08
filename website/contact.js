@@ -1,8 +1,8 @@
 // ÚNICO lugar para configurar o contato de suporte do site.
 // Troque pelos seus dados antes de publicar (firebase deploy --only hosting).
 window.KICKABOUT = {
-  email: 'support@example.com',
-  owner: 'Kickabout',
+  email: 'boraappsau@gmail.com',
+  owner: 'Bora Apps',
   updated: '2026-12-08',
 };
 document.addEventListener('DOMContentLoaded', () => {

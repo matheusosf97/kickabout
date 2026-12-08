@@ -19,7 +19,7 @@ Material pronto neste repositório:
 
 1. Crie o projeto e ative **Authentication (E-mail/senha)**, **Firestore** e **Storage**, todos na região **australia-southeast1 (Sydney)**. A política de privacidade diz Sydney, e as funções estão configuradas para essa região.
 2. Mude para o plano **Blaze** (pago conforme o uso). As notificações (Cloud Functions) e o Storage exigem esse plano. Para um grupo de pelada o uso fica dentro da cota grátis, mas crie um **alerta de orçamento** de US$ 5 em *Google Cloud → Faturamento → Orçamentos*.
-3. Edite `website/contact.js` com o **seu e-mail de suporte** e o nome que deve aparecer como responsável (seu nome ou o nome do app).
+3. O contato do site já está em `website/contact.js`: suporte **boraappsau@gmail.com**, responsável **Bora Apps**. Para mudar, edite só esse arquivo.
 4. Publique tudo:
    ```bash
    npm i -g firebase-tools
@@ -91,7 +91,7 @@ npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBA
 
 **Conta:** Google Play Console, US$ 25 uma vez, em <https://play.google.com/console/signup>. Contas **pessoais** novas precisam fazer um **teste fechado com pelo menos 12 testadores por 14 dias** antes de liberar a produção. A galera da pelada resolve isso.
 
-1. Crie o app no Play Console: nome **Kickabout**, idioma padrão *English (Australia)*, App, Grátis.
+1. Crie o app no Play Console: nome **Kickabout – Football Groups**, idioma padrão *English (Australia)*, App, Grátis.
 2. Gere e envie:
    ```bash
    npx eas-cli@latest build --platform android --profile production
@@ -122,11 +122,13 @@ npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBA
 
 ## Textos da loja
 
+O nome na loja precisa ser único (já existe um "Kickabout Finger Football"), por isso usamos "Kickabout – …". No celular, embaixo do ícone, aparece só **Kickabout**.
+
 Limites: Apple (nome 30, subtítulo 30, texto promocional 170, palavras-chave 100). Google (nome 30, descrição curta 80, descrição completa 4000). Todos os textos abaixo respeitam esses limites.
 
 ### English (Australia), idioma principal
 
-- **Name:** Kickabout – Football Organiser
+- **Name:** Kickabout – Football Groups
 - **Subtitle (Apple):** Organise your weekly football
 - **Short description (Google):** Organise your weekly football: RSVPs, payments, fair teams, stats and chat.
 - **Promotional text (Apple):** Stop chasing payments in the group chat. Confirm who’s playing, collect receipts, draw fair teams and track goals for your weekly kickabout.
@@ -175,7 +177,7 @@ Kickabout does not process payments. Players pay organisers directly.
 
 ### Português (Brasil)
 
-- **Nome:** Kickabout – Pelada Organizada
+- **Nome:** Kickabout – Grupos de Pelada
 - **Subtítulo:** Organize sua pelada semanal
 - **Descrição curta:** Organize a pelada: presença, pagamentos, sorteio de times, ranking e chat.
 - **Texto promocional:** Chega de cobrar no grupo e de print de comprovante. Confirme quem vai, receba os comprovantes, sorteie times equilibrados e acompanhe os gols da galera.
@@ -224,7 +226,7 @@ O Kickabout não processa pagamentos: os jogadores pagam direto ao organizador.
 
 ### Español
 
-- **Nombre:** Kickabout – Fútbol con Amigos
+- **Nombre:** Kickabout – Grupos de Fútbol
 - **Subtítulo:** Organiza tu partido semanal
 - **Descripción corta:** Organiza tu partido: asistencia, pagos, sorteo de equipos, ranking y chat.
 - **Texto promocional:** Basta de perseguir pagos en el grupo. Confirma quién juega, recibe comprobantes, sortea equipos parejos y lleva los goles de cada uno.
