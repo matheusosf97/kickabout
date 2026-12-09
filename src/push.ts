@@ -43,14 +43,16 @@ export async function logout() {
   await signOut(auth);
 }
 
-export type PushTarget = { gid?: string; tab?: string; clubs?: string[] };
+export type PushTarget = { gid?: string; tab?: string; clubs?: string[]; dm?: string; people?: boolean };
 
 // Quando a pessoa toca numa notificação, abre o grupo e a aba certa.
 export function onPushOpen(cb: (t: PushTarget) => void) {
   if (Platform.OS === 'web') return () => {};
   const handle = (r: Notifications.NotificationResponse | null) => {
     const d = r?.notification.request.content.data as any;
-    if (d?.gid) cb({ gid: String(d.gid), tab: d.tab ? String(d.tab) : undefined });
+    if (d?.dm) cb({ dm: String(d.dm) });
+    else if (d?.people) cb({ people: true });
+    else if (d?.gid) cb({ gid: String(d.gid), tab: d.tab ? String(d.tab) : undefined });
     else if (d?.clubs) cb({ clubs: String(d.clubs).split(',') });
   };
   Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});

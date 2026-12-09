@@ -77,6 +77,8 @@ npx eas-cli@latest build --profile preview --platform android
 
 **Kickabout Pro:** assinatura do organizador (R$ 9,90/mês ou R$ 99/ano). Libera, nos grupos que ele organiza: cobrança automática (lembrete 1, 2 e 3 dias depois do jogo para quem não pagou, função `paymentDunning`), "Quem está devendo" e relatório em planilha (aba Caixa), tradução do chat e mais de 1 grupo organizado (o grátis organiza 1, regra no Firestore). O status fica em `users/{uid}.pro` e o servidor copia para `groups/{gid}.pro` (`ownerSync`). Contas em `ADMIN_UIDS` têm Pro liberado. Para ligar a cobrança das lojas, veja STORE.md (C2). **Interruptor:** enquanto `PRO_ENFORCED=0` (em `functions/.env.kickabout-88662`), todo mundo tem os recursos Pro e o Pro fica escondido no app; com `1`, os limites valem. O servidor grava o valor em `config/app`, que o app e as regras leem.
 
+**Amigos e conversas diretas:** a tela inicial tem abas (Peladas · Conversas · Amigos · Buscar). Cada pessoa tem um perfil público em `profiles/{uid}` com um código de amigo (`handles/{codigo}`) e link `https://kickabout-play.web.app/?add=codigo`. Busca pelo nome (sem acento, qualquer palavra) só acha quem deixou "Aparecer na busca por nome" ligado. Amizades em `friendships/{a_b}`, conversas em `dms/{a_b}/messages` (qualquer pessoa manda mensagem para qualquer pessoa, menos para quem a bloqueou; as regras checam a lista `blocked` de quem recebe). Denúncias vão para `reports` e avisam os donos do app. Tocar num membro do grupo abre o perfil dele.
+
 **Versão web (endereço fixo):** https://kickabout-play.web.app usa as mesmas contas e dados do app. Para atualizar:
 
 ```bash

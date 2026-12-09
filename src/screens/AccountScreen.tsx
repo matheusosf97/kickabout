@@ -12,6 +12,8 @@ import { LanguagePicker } from './LanguagePicker';
 import { PlayerFields } from './PlayerFields';
 import { TeamPicker } from './TeamPicker';
 import { Partners } from './Partners';
+import { PeopleSettings } from './People';
+import { setNotifyDm } from '../people';
 
 /** Tudo o que é da pessoa (vale para todos os grupos): perfil, idioma, avisos, bloqueios e a conta. */
 export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: () => void; onStats: () => void }) {
@@ -89,6 +91,16 @@ export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: (
             <P>{t('notifChat')}</P>
             <Switch value={prefs.notifyChat !== false} onValueChange={(v) => setNotifyChat(user.uid, v).catch(() => toast(t('saveError')))} trackColor={{ true: brand.green }} />
           </Row>
+          <Row style={{ justifyContent: 'space-between', marginTop: 16, flexWrap: 'nowrap' }}>
+            <P>{t('notifyDm')}</P>
+            <Switch
+              accessibilityLabel={t('notifyDm')}
+              value={(prefs as { notifyDm?: boolean }).notifyDm !== false}
+              onValueChange={(v) => setNotifyDm(user.uid, v).catch(() => toast(t('saveError')))}
+              trackColor={{ true: brand.green }}
+            />
+          </Row>
+          <PeopleSettings uid={user.uid} />
           <Row style={{ justifyContent: 'space-between', marginTop: 16, flexWrap: 'nowrap' }}>
             <View style={{ flex: 1 }}>
               <P>{t('translateChat')}</P>

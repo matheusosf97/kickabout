@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,8 @@ import { ExploreClubs } from './src/screens/ExploreClubs';
 import { onPushOpen, registerPush } from './src/push';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './src/firebase';
+import { DmChat, Home, PersonScreen, type HomeTab } from './src/screens/People';
+import { PeopleNavCtx, type PeopleNav } from './src/peopleNav';
 
 function Root() {
   const { t, lang } = useI18n();
@@ -32,6 +34,23 @@ function Root() {
   const [explore, setExplore] = useState(false);
   const [club, setClub] = useState<string | null>(null);
   const [exploreClubs, setExploreClubs] = useState<{ from: string | null } | null>(null);
+  const [homeTab, setHomeTab] = useState<HomeTab>('groups');
+  // perfil e conversa direta abrem por cima de qualquer tela; ao voltar, a tela de baixo continua igual
+  const [person, setPerson] = useState<{ uid: string; name?: string } | null>(null);
+  const [chat, setChat] = useState<{ uid: string; name?: string } | null>(null);
+  const nav = useMemo<PeopleNav>(
+    () => ({
+      openPerson: (uid, name) => {
+        setChat(null);
+        setPerson({ uid, name });
+      },
+      openChat: (uid, name) => {
+        setPerson(null);
+        setChat({ uid, name });
+      },
+    }),
+    [],
+  );
   const exit = useCallback(() => setGid(null), []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
@@ -43,6 +62,9 @@ function Root() {
       setExplore(false);
       setClub(null);
       setExploreClubs(null);
+      setPerson(null);
+      setChat(null);
+      setHomeTab('groups');
     } else {
       registerPush(user.uid);
       markSeen(user.uid).catch(() => {});
@@ -63,7 +85,18 @@ function Root() {
   }, [user, lang]);
   useEffect(
     () =>
-      onPushOpen(async ({ gid: g, tab: tb, clubs }) => {
+      onPushOpen(async ({ gid: g, tab: tb, clubs, dm, people }) => {
+        const me = auth.currentUser?.uid;
+        if (dm && me) {
+          const other = dm.split('_').find((u) => u !== me);
+          if (other) setChat({ uid: other });
+          return;
+        }
+        if (people) {
+          setGid(null);
+          setHomeTab('friends');
+          return;
+        }
         if (g) {
           setTab(tb);
           setGid(g);
@@ -99,31 +132,60 @@ function Root() {
       </View>
     );
   if (!user) return <AuthScreen />;
-  if (gid) return <GroupScreen key={gid + (tab ?? '')} gid={gid} user={user} onExit={exit} initialTab={tab} />;
-  if (exploreClubs) return <ExploreClubs user={user} fromCid={exploreClubs.from} onBack={() => setExploreClubs(null)} />;
-  if (club) return <ClubScreen user={user} cid={club} onBack={() => setClub(null)} onChallenge={(cid) => setExploreClubs({ from: cid })} />;
-  if (account && stats) return <AdminStats uid={user.uid} onBack={() => setStats(false)} />;
-  if (account) return <AccountScreen user={user} onBack={() => setAccount(false)} onStats={() => setStats(true)} />;
-  if (explore)
+  const u = user;
+  const screen = (user: User) => {
+    if (gid) return <GroupScreen key={gid + (tab ?? '')} gid={gid} user={user} onExit={exit} initialTab={tab} />;
+    if (exploreClubs) return <ExploreClubs user={user} fromCid={exploreClubs.from} onBack={() => setExploreClubs(null)} />;
+    if (club) return <ClubScreen user={user} cid={club} onBack={() => setClub(null)} onChallenge={(cid) => setExploreClubs({ from: cid })} />;
+    if (account && stats) return <AdminStats uid={user.uid} onBack={() => setStats(false)} />;
+    if (account) return <AccountScreen user={user} onBack={() => setAccount(false)} onStats={() => setStats(true)} />;
+    if (explore)
+      return (
+        <ExploreScreen
+          user={user}
+          onBack={() => setExplore(false)}
+          onOpen={(id) => {
+            setExplore(false);
+            setGid(id);
+          }}
+        />
+      );
     return (
-      <ExploreScreen
+      <Home
         user={user}
-        onBack={() => setExplore(false)}
-        onOpen={(id) => {
-          setExplore(false);
-          setGid(id);
-        }}
+        tab={homeTab}
+        onTab={setHomeTab}
+        onAccount={() => setAccount(true)}
+        onExplore={() => setExplore(true)}
+        onExploreClubs={() => setExploreClubs({ from: null })}
+        groups={
+          <GroupsScreen
+            user={user}
+            onOpen={setGid}
+            onAccount={() => setAccount(true)}
+            onExplore={() => setExplore(true)}
+            onOpenClub={setClub}
+            onExploreClubs={() => setExploreClubs({ from: null })}
+          />
+        }
       />
     );
+  };
   return (
-    <GroupsScreen
-      user={user}
-      onOpen={setGid}
-      onAccount={() => setAccount(true)}
-      onExplore={() => setExplore(true)}
-      onOpenClub={setClub}
-      onExploreClubs={() => setExploreClubs({ from: null })}
-    />
+    <PeopleNavCtx.Provider value={nav}>
+      <View style={{ flex: 1 }}>
+        {screen(u)}
+        {(person || chat) && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+            {chat ? (
+              <DmChat key={chat.uid} user={u} uid={chat.uid} name={chat.name} onBack={() => setChat(null)} />
+            ) : person ? (
+              <PersonScreen key={person.uid} user={u} uid={person.uid} name={person.name} onBack={() => setPerson(null)} />
+            ) : null}
+          </View>
+        )}
+      </View>
+    </PeopleNavCtx.Provider>
   );
 }
 

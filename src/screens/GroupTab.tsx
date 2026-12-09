@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { deleteGroup, leaveGroup, removeMember, setAdmin, clearRating, setRating, updateGroup } from '../data';
 import { posLabel } from './PlayerFields';
@@ -8,6 +8,7 @@ import { teamLabel } from '../teams';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
 import { useG } from './GroupScreen';
+import { usePeopleNav } from '../peopleNav';
 import { FormatPicker } from './common';
 import { JoinRequests, OpenGroupSettings } from './OpenGroupSettings';
 
@@ -17,6 +18,7 @@ export function GroupTab() {
   const g = useG();
   const { t, lang } = useI18n();
   const c = useColors();
+  const nav = usePeopleNav();
   const toast = useToast();
   const memberInfo = (u: string) => [posLabel(g.members[u]?.pos, t), teamLabel(g.members[u]?.team, lang)].filter(Boolean).join(' · ');
   const [f, setF] = useState({
@@ -132,14 +134,22 @@ export function GroupTab() {
           const adm = g.group.admins.includes(u);
           return (
             <View key={u} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line, gap: 8 }}>
-              <Row>
-                <Avatar name={g.nameOf(u)} />
-                <Text style={{ flex: 1, color: c.ink, fontWeight: '600', fontSize: 16 }}>
+              <Row style={{ flexWrap: 'nowrap' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint={t('openProfile')}
+                  disabled={u === g.me}
+                  onPress={() => nav.openPerson(u, g.nameOf(u))}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                  <Avatar name={g.nameOf(u)} />
+                  <Text style={{ flex: 1, color: c.ink, fontWeight: '600', fontSize: 16 }}>
                   {g.nameOf(u)}
                   {u === g.me ? ` (${t('you')})` : ''}
                   {adm ? ` · ${t('organiser')}` : ''}
                   {memberInfo(u) ? <Text style={{ color: c.mut, fontWeight: '400', fontSize: 13 }}>{'\n'}{memberInfo(u)}</Text> : null}
-                </Text>
+                  </Text>
+                </Pressable>
                 {g.isAdmin && <Stepper value={Math.round(g.ratingOf(u))} min={1} max={5} onChange={(v) => setRating(g.gid, u, v).catch(() => toast(t('saveError')))} />}
               </Row>
               {g.isAdmin && g.levels[u] && (

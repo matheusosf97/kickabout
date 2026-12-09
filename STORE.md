@@ -80,7 +80,7 @@ A configuração do Firebase vai para os builds pelo `eas.json` (perfil `base`),
    - Rode `node scripts/seed-demo.js kickabout-88662 UMA_SENHA_FORTE` **perto do envio**. Ele cria o grupo de demonstração e marca o próximo jogo para a semana seguinte.
    - Login: `review@example.com`, com a senha que você escolheu.
    - Notas, em inglês:
-     > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking, a group kitty and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
+     > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking, a group kitty and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Direct messages between users work the same way (hold to Report or Block; a blocked user can no longer message or add you; reports notify us), and any profile has a Block button. Account deletion: My groups → Delete my account.
 7. Clique em **Enviar para revisão**. A revisão costuma levar de 1 a 3 dias.
 
 ## C2. Kickabout Pro (assinatura): ligar a cobrança
@@ -183,6 +183,7 @@ STATS & RANKING
 
 GROUP CHAT
 • All the banter in one place, with report and block tools
+• Add friends by name, code or link, and message anyone directly
 
 NOTIFICATIONS
 • New game, teams drawn, payment confirmed, spot opened, results and a reminder to pay before kick-off

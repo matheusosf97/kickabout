@@ -679,6 +679,50 @@ exports.onAdminSeen = onDocumentWritten('users/{uid}', async (event) => {
   await computeStats();
 });
 
+// 6) Amigos e conversas diretas
+exports.onFriendshipWritten = onDocumentWritten('friendships/{pid}', async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after) return;
+  const names = after.names || {};
+  if (!before && after.status === 'pending') {
+    const to = (after.users || []).find((u) => u !== after.requestedBy);
+    const users = (await getUsers([to])).filter((u) => !(u.blocked || []).includes(after.requestedBy));
+    await send(users, (u) => ({ title: 'Kickabout', body: text('friendReq', u.lang, { name: names[after.requestedBy] || '?' }) }), { people: 'friends' });
+  } else if (before && before.status === 'pending' && after.status === 'accepted') {
+    const by = (after.users || []).find((u) => u !== after.requestedBy);
+    const users = await getUsers([after.requestedBy]);
+    await send(users, (u) => ({ title: 'Kickabout', body: text('friendOk', u.lang, { name: names[by] || '?' }) }), { people: 'friends' });
+  }
+});
+
+exports.onDmMessageCreated = onDocumentCreated('dms/{pid}/messages/{mid}', async (event) => {
+  const m = event.data && event.data.data();
+  if (!m) return;
+  const dm = (await db.doc(`dms/${event.params.pid}`).get()).data();
+  if (!dm) return;
+  const to = (dm.users || []).find((u) => u !== m.uid);
+  const [user] = await getUsers([to]);
+  if (!user || (user.blocked || []).includes(m.uid)) return;
+  const original = String(m.text || '');
+  let tr = {};
+  if (user.translateChat && (!PRO_ENFORCED || proActive(user))) {
+    const out = await translateMessage(original, [lang(user.lang)]);
+    tr = out.tr;
+    if (Object.keys(tr).length || out.src) await event.data.ref.update({ tr, ...(out.src ? { lang: out.src } : {}) }).catch(() => {});
+  }
+  if (user.notifyDm === false) return;
+  const name = (dm.names && dm.names[m.uid]) || 'Kickabout';
+  await send([user], (u) => ({ title: name, body: String(tr[lang(u.lang)] || original).slice(0, 140) }), { dm: event.params.pid });
+});
+
+exports.onDmReport = onDocumentCreated('reports/{id}', async (event) => {
+  const r = event.data && event.data.data();
+  logger.warn('direct message reported', { report: r });
+  const admins = await getUsers(ADMIN_UIDS);
+  await send(admins, (u) => ({ title: 'Kickabout', body: text('dmReported', u.lang) }), {});
+});
+
 // 5c) Pro: cobrança automática. Quem estava na lista e não pagou recebe lembrete 1, 2 e 3 dias depois do jogo.
 exports.paymentDunning = onSchedule({ schedule: 'every 60 minutes', timeZone: 'UTC' }, async () => {
   const now = Date.now();
@@ -784,9 +828,17 @@ exports.onAccountDeleted = functionsV1
       writer.update(g.ref, update);
       writer.delete(g.ref.collection('members').doc(uid));
     });
+    // amigos, conversas diretas e perfil público
+    const friends = await db.collection('friendships').where('users', 'array-contains', uid).get();
+    friends.docs.forEach((d) => writer.delete(d.ref));
+    const profile = (await db.doc(`profiles/${uid}`).get()).data();
+    if (profile && profile.handle) writer.delete(db.doc(`handles/${profile.handle}`));
+    writer.delete(db.doc(`profiles/${uid}`));
+    const dms = await db.collection('dms').where('users', 'array-contains', uid).get();
     writer.delete(db.doc(`users/${uid}`));
     await writer.close();
     for (const c of emptyClubs) await c.ref.delete();
+    for (const d of dms.docs) await db.recursiveDelete(d.ref);
     for (const g of emptyGroups) {
       if (g.data().code)
         await db

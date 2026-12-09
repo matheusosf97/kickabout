@@ -23,6 +23,78 @@ service cloud.firestore {
       allow update: if signedIn() && me() == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appAdmin', 'pro', 'ownedGroups']);
     }
 
+    // ---------- pessoas: perfil público, amigos e conversas diretas ----------
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    // a outra pessoa me bloqueou?
+    function blockedBy(uid) { return exists(userDoc(uid)) && me() in get(userDoc(uid)).data.get('blocked', []); }
+    // par de pessoas: ids em ordem, e o id do documento é "a_b"
+    function pairOk(pid, u) { return u is list && u.size() == 2 && u[0] < u[1] && pid == u[0] + '_' + u[1] && me() in u; }
+    function otherOf(u) { return u[0] == me() ? u[1] : u[0]; }
+
+    // perfil público (nome, código de amigo, time do coração). Só aparece na busca por nome quem deixou.
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.discoverable == true;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'search', 'handle', 'team', 'discoverable', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.search is list && request.resource.data.search.size() <= 80
+        && request.resource.data.discoverable is bool
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == me();
+      allow delete: if signedIn() && me() == uid;
+    }
+    // código de amigo -> pessoa
+    match /handles/{h} {
+      allow get: if signedIn();
+      allow create: if signedIn() && h.matches('^[a-z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /friendships/{pid} {
+      allow read: if signedIn() && me() in resource.data.users;
+      allow create: if signedIn() && pairOk(pid, request.resource.data.users)
+        && request.resource.data.keys().hasOnly(['users', 'requestedBy', 'status', 'names', 'at'])
+        && request.resource.data.requestedBy == me()
+        && request.resource.data.status == 'pending'
+        && !blockedBy(otherOf(request.resource.data.users));
+      // só quem recebeu o pedido aceita
+      allow update: if signedIn() && me() in resource.data.users && resource.data.requestedBy != me()
+        && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+        && changed().hasOnly(['status', 'names', 'at']);
+      allow delete: if signedIn() && me() in resource.data.users;
+    }
+
+    match /dms/{pid} {
+      function dmAfter() { return getAfter(/databases/$(database)/documents/dms/$(pid)).data; }
+      allow read: if signedIn() && me() in resource.data.users;
+      allow create: if signedIn() && pairOk(pid, request.resource.data.users)
+        && request.resource.data.keys().hasOnly(['users', 'names', 'last', 'updatedAt', 'readAt'])
+        && !blockedBy(otherOf(request.resource.data.users));
+      allow update: if signedIn() && me() in resource.data.users
+        && changed().hasOnly(['names', 'last', 'updatedAt', 'readAt'])
+        && (!changed().hasAny(['last', 'updatedAt']) || !blockedBy(otherOf(resource.data.users)));
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if signedIn() && me() in get(/databases/$(database)/documents/dms/$(pid)).data.users;
+        allow create: if signedIn() && me() in dmAfter().users
+          && !blockedBy(otherOf(dmAfter().users))
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'at'])
+          && request.resource.data.uid == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+        allow delete: if signedIn() && resource.data.uid == me();
+      }
+    }
+
+    // denúncia de conversa direta -> donos do app
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['by', 'uid', 'text', 'pid', 'at'])
+        && request.resource.data.by == me() && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+    }
+
     // configuração do app (só o servidor grava)
     match /config/{doc} {
       allow read: if signedIn();

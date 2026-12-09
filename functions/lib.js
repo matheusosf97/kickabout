@@ -2,6 +2,9 @@
 
 const T = {
   en: {
+    friendReq: '{name} wants to be your friend on Kickabout.',
+    friendOk: '{name} accepted your friend request.',
+    dmReported: 'A direct message was reported.',
     newGame: 'New game {date}. Tap to confirm your spot.',
     teamsOut: 'Teams are out for {date}. See which team you are on.',
     resultIn: 'Result is in for {date}. Check the ranking.',
@@ -28,6 +31,9 @@ const T = {
     chResult: 'Final score: {a} {sa} x {sb} {b}.',
   },
   pt: {
+    friendReq: '{name} quer ser seu amigo no Kickabout.',
+    friendOk: '{name} aceitou seu pedido de amizade.',
+    dmReported: 'Uma mensagem direta foi denunciada.',
     newGame: 'Pelada marcada: {date}. Toque para confirmar presença.',
     teamsOut: 'Times sorteados para {date}. Veja em qual time você está.',
     resultIn: 'Resultado de {date} lançado. Confira o ranking.',
@@ -54,6 +60,9 @@ const T = {
     chResult: 'Placar final: {a} {sa} x {sb} {b}.',
   },
   es: {
+    friendReq: '{name} quiere ser tu amigo en Kickabout.',
+    friendOk: '{name} aceptó tu solicitud de amistad.',
+    dmReported: 'Se denunció un mensaje directo.',
     newGame: 'Nuevo partido {date}. Toca para confirmar tu cupo.',
     teamsOut: 'Equipos sorteados para {date}. Mira en qué equipo estás.',
     resultIn: 'Ya está el resultado de {date}. Revisa el ranking.',
