@@ -73,6 +73,13 @@ Para Android, dá para gerar um APK e mandar direto para a galera, sem passar pe
 npx eas-cli@latest build --profile preview --platform android
 ```
 
+**Versão web (endereço fixo):** https://kickabout-play.web.app usa as mesmas contas e dados do app. Para atualizar:
+
+```bash
+EXPO_OFFLINE=1 npx expo export --platform web --output-dir .preview-web
+npx firebase deploy --only hosting --config firebase.app.json
+```
+
 ## 3. Publicar nas lojas
 
 Antes, confira `com.kickaboutapp.mobile` em `app.json` (campos `ios.bundleIdentifier` e `android.package`) (precisa ser único nas lojas; troque se já existir). O nome exibido fica em `expo.name` e em `appName` no `src/i18n.tsx`. Antes de publicar, pesquise nas lojas se já existe outro app chamado "Kickabout".
