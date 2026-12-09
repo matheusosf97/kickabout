@@ -11,12 +11,42 @@ import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
 import { FormatPicker } from './common';
 
-// moeda do país do celular (no web o currencyCode pode faltar, então usa a região)
+// moeda de onde a pessoa mora. O fuso horário vem primeiro: quem usa o app em português morando na
+// Austrália tem o idioma pt-BR, mas o fuso Australia/Sydney (então AUD, não real).
 const REGION_CURRENCY: Record<string, string> = {
   BR: 'BRL', AU: 'AUD', US: 'USD', GB: 'GBP', IE: 'EUR', PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR',
   AR: 'ARS', MX: 'MXN', CL: 'CLP', CO: 'COP', PE: 'PEN', UY: 'UYU', PY: 'PYG', BO: 'BOB', CA: 'CAD', NZ: 'NZD', JP: 'JPY', CH: 'CHF', ZA: 'ZAR',
 };
+const TZ_REGION: [RegExp, string][] = [
+  [/^Australia\//, 'AU'],
+  [/^Pacific\/(Auckland|Chatham)$/, 'NZ'],
+  [/^America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha|Eirunepe)$/, 'BR'],
+  [/^Europe\/London$/, 'GB'],
+  [/^Europe\/Dublin$/, 'IE'],
+  [/^(Europe\/Lisbon|Atlantic\/(Madeira|Azores))$/, 'PT'],
+  [/^(Europe\/Madrid|Atlantic\/Canary)$/, 'ES'],
+  [/^Europe\/(Paris|Berlin|Rome|Amsterdam|Brussels|Vienna)$/, 'FR'],
+  [/^Europe\/Zurich$/, 'CH'],
+  [/^America\/(Argentina\/.*|Buenos_Aires)$/, 'AR'],
+  [/^America\/Montevideo$/, 'UY'],
+  [/^America\/Santiago$/, 'CL'],
+  [/^America\/Bogota$/, 'CO'],
+  [/^America\/Lima$/, 'PE'],
+  [/^America\/Asuncion$/, 'PY'],
+  [/^America\/La_Paz$/, 'BO'],
+  [/^America\/(Mexico_City|Cancun|Monterrey|Tijuana|Merida|Chihuahua|Hermosillo|Mazatlan)$/, 'MX'],
+  [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina)$/, 'CA'],
+  [/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana\/.*|Kentucky\/.*)|Pacific\/Honolulu)$/, 'US'],
+  [/^Asia\/Tokyo$/, 'JP'],
+  [/^Africa\/Johannesburg$/, 'ZA'],
+];
 export function defaultCurrency() {
+  let tz = '';
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {}
+  const byTz = TZ_REGION.find(([re]) => re.test(tz))?.[1];
+  if (byTz) return REGION_CURRENCY[byTz];
   const l = getLocales()[0];
   return l?.currencyCode || REGION_CURRENCY[(l?.regionCode || '').toUpperCase()] || 'USD';
 }
