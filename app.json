@@ -51,6 +51,15 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#1C7A3C"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Used to find open football groups near you and to set where your group plays. Your location is not stored.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
       ]
     ]
   }

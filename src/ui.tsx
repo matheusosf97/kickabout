@@ -135,6 +135,9 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => (
         <Pressable
           key={o.v}
+          accessibilityRole="button"
+          accessibilityLabel={o.label}
+          accessibilityState={{ selected: value === o.v }}
           onPress={() => onChange(o.v)}
           style={{ paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', borderRadius: 99, borderWidth: 1.5, borderColor: value === o.v ? c.ink : c.line, backgroundColor: value === o.v ? c.ink : c.card }}
         >

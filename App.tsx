@@ -9,6 +9,8 @@ import { brand, Card, P, ToastProvider } from './src/ui';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { GroupsScreen } from './src/screens/GroupsScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
+import { AccountScreen } from './src/screens/AccountScreen';
+import { ExploreScreen } from './src/screens/ExploreScreen';
 import { onPushOpen, registerPush } from './src/push';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from './src/firebase';
@@ -18,11 +20,17 @@ function Root() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [gid, setGid] = useState<string | null>(null);
   const [tab, setTab] = useState<string | undefined>(undefined);
+  const [account, setAccount] = useState(false);
+  const [explore, setExplore] = useState(false);
   const exit = useCallback(() => setGid(null), []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
   useEffect(() => {
-    if (!user) setGid(null);
+    if (!user) {
+      setGid(null);
+      setAccount(false);
+      setExplore(false);
+    }
     else registerPush(user.uid);
   }, [user]);
   // idioma salvo no perfil para as notificações chegarem no idioma certo
@@ -54,7 +62,19 @@ function Root() {
     );
   if (!user) return <AuthScreen />;
   if (gid) return <GroupScreen key={gid + (tab ?? '')} gid={gid} user={user} onExit={exit} initialTab={tab} />;
-  return <GroupsScreen user={user} onOpen={setGid} />;
+  if (account) return <AccountScreen user={user} onBack={() => setAccount(false)} />;
+  if (explore)
+    return (
+      <ExploreScreen
+        user={user}
+        onBack={() => setExplore(false)}
+        onOpen={(id) => {
+          setExplore(false);
+          setGid(id);
+        }}
+      />
+    );
+  return <GroupsScreen user={user} onOpen={setGid} onAccount={() => setAccount(true)} onExplore={() => setExplore(true)} />;
 }
 
 export default function App() {

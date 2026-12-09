@@ -18,6 +18,44 @@ export interface Group {
   code: string;
   timeZone?: string;
   playersCanScore?: boolean; // quem jogou pode lançar o resultado (padrão: sim)
+  visibility?: 'private' | 'public'; // público: aparece na busca "perto de mim"
+  joinMode?: 'open' | 'request'; // entrada livre ou com aprovação do organizador
+  geo?: { lat: number; lng: number }; // onde o grupo joga (só para grupo público)
+  geohash?: string;
+  about?: string; // descrição curta para quem procura grupo
+  joinCode?: string;
+}
+
+/** Cópia pública de um grupo aberto (mantida pelo servidor). */
+export interface PublicGroup {
+  id: string;
+  name: string;
+  location: string;
+  about: string;
+  lat: number;
+  lng: number;
+  geohash: string;
+  format: number | null;
+  price: number;
+  currency: string;
+  spots: number | null;
+  joinMode: 'open' | 'request';
+  memberCount: number;
+  timeZone: string;
+  nextAt: number | null;
+  updatedAt: number;
+  distanceKm?: number;
+}
+
+export interface JoinRequest {
+  uid: string;
+  name: string;
+  at: number;
+  status: 'pending' | 'approved' | 'rejected';
+  team?: FavTeam;
+  pos?: Position;
+  selfLevel?: number;
+  note?: string;
 }
 
 export interface Member {

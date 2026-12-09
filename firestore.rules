@@ -27,6 +27,11 @@ service cloud.firestore {
         && getAfter(groupPath(request.resource.data.gid)).data.code == code;
     }
 
+    // vitrine dos grupos abertos (mantida pelo servidor, sem Pix, código nem lista de membros)
+    match /publicGroups/{gid} {
+      allow read: if signedIn();
+    }
+
     match /groups/{gid} {
       allow read: if signedIn() && me() in resource.data.members;
 
@@ -43,9 +48,12 @@ service cloud.firestore {
           && request.resource.data.code == resource.data.code
           && resource.data.ownerId in request.resource.data.admins
           && resource.data.ownerId in request.resource.data.members)
-        // entrar no grupo com o código: só pode se adicionar
-        || (changed().hasOnly(['members'])
-          && request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet()))
+        // entrar no grupo: só pode se adicionar, e só com o código de convite
+        // ou se o grupo for aberto com entrada livre (no modo "com aprovação" quem adiciona é o organizador)
+        || (changed().hasOnly(['members', 'joinCode'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet())
+          && (request.resource.data.get('joinCode', '') == resource.data.code
+            || (resource.data.get('visibility', 'private') == 'public' && resource.data.get('joinMode', 'request') == 'open')))
         // sair do grupo: só pode se remover (o dono não sai)
         || (changed().hasOnly(['members', 'admins'])
           && me() != resource.data.ownerId
@@ -66,6 +74,22 @@ service cloud.firestore {
           && (!('team' in request.resource.data) || (request.resource.data.team is map
             && request.resource.data.team.keys().hasOnly(['id', 'name', 'cc'])
             && request.resource.data.team.name is string && request.resource.data.team.name.size() <= 60));
+        allow delete: if signedIn() && (me() == uid || isAdmin(gid));
+      }
+
+      // pedidos para entrar num grupo aberto: a pessoa pede, o organizador aceita ou recusa (uma função faz o resto)
+      match /joinRequests/{uid} {
+        allow get: if signedIn() && (me() == uid || isAdmin(gid));
+        allow list: if isAdmin(gid);
+        allow create: if signedIn() && me() == uid
+          && grp(gid).get('visibility', 'private') == 'public'
+          && !(me() in grp(gid).members)
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'at', 'status', 'team', 'pos', 'selfLevel', 'note'])
+          && request.resource.data.uid == uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
+        allow update: if isAdmin(gid) && changed().hasOnly(['status']) && request.resource.data.status in ['approved', 'rejected'];
         allow delete: if signedIn() && (me() == uid || isAdmin(gid));
       }
 

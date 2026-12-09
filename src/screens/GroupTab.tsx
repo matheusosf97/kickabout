@@ -1,20 +1,15 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { updateProfile } from 'firebase/auth';
-import { logout } from '../push';
-import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
-import { setBlocked, setNotifyChat, useMyPrefs, leaveGroup, removeMember, saveUserName, setAdmin, setMemberName, setMyProfile, clearRating, setRating, updateGroup } from '../data';
-import { PlayerFields, posLabel } from './PlayerFields';
+import { leaveGroup, removeMember, setAdmin, clearRating, setRating, updateGroup } from '../data';
+import { posLabel } from './PlayerFields';
 import type { Key } from '../i18n';
-import { teamLabel, type FavTeam } from '../teams';
-import type { Position } from '../types';
-import { TeamPicker } from './TeamPicker';
+import { teamLabel } from '../teams';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H2, P, Row, Stepper, useColors, useToast, brand } from '../ui';
-import { LanguagePicker } from './LanguagePicker';
 import { useG } from './GroupScreen';
 import { FormatPicker } from './common';
+import { JoinRequests, OpenGroupSettings } from './OpenGroupSettings';
 
 const SRC: Record<'organiser' | 'self' | 'default', Key> = { organiser: 'levelSrcOrg', self: 'levelSrcSelf', default: 'levelSrcDefault' };
 
@@ -23,10 +18,6 @@ export function GroupTab() {
   const { t, lang } = useI18n();
   const c = useColors();
   const toast = useToast();
-  const [edited, setName] = useState<string | null>(null);
-  const name = edited ?? g.nameOf(g.me);
-  const [teamEdit, setTeamEdit] = useState<FavTeam | null | undefined>(undefined);
-  const [fieldsEdit, setFieldsEdit] = useState<{ pos?: Position | null; selfLevel?: number | null }>({});
   const memberInfo = (u: string) => [posLabel(g.members[u]?.pos, t), teamLabel(g.members[u]?.team, lang)].filter(Boolean).join(' · ');
   const [f, setF] = useState({
     name: g.group.name,
@@ -38,7 +29,6 @@ export function GroupTab() {
     format: g.group.format ?? 7,
   });
   const [sure, setSure] = useState<string | null>(null);
-  const prefs = useMyPrefs(g.me);
 
 
   const run = async (fn: () => Promise<unknown>, ok = t('saved')) => {
@@ -49,15 +39,6 @@ export function GroupTab() {
       toast(t('saveError'));
     }
   };
-
-  const saveName = () =>
-    run(async () => {
-      const n = name.trim();
-      if (!n) return;
-      await setMemberName(g.gid, g.me, n);
-      await saveUserName(g.me, n);
-      if (auth.currentUser) await updateProfile(auth.currentUser, { displayName: n });
-    });
 
   const saveGroup = () =>
     run(() =>
@@ -95,50 +76,7 @@ export function GroupTab() {
         </Row>
       </Card>
 
-      <Card>
-        <H2>{t('profile')}</H2>
-        <Field label={t('yourName')} value={name} onChangeText={setName} maxLength={30} />
-        <Btn title={t('save')} onPress={saveName} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-        <View style={{ marginTop: 18 }}>
-          <TeamPicker
-            value={teamEdit !== undefined ? teamEdit : (g.members[g.me]?.team ?? prefs.team ?? null)}
-            onChange={(tm) => {
-              setTeamEdit(tm);
-              setMyProfile(g.me, { team: tm })
-                .then(() => toast(t('saved')))
-                .catch(() => toast(t('saveError')));
-            }}
-          />
-        </View>
-        <PlayerFields
-          pos={'pos' in fieldsEdit ? fieldsEdit.pos : g.members[g.me]?.pos}
-          selfLevel={'selfLevel' in fieldsEdit ? fieldsEdit.selfLevel : g.members[g.me]?.selfLevel}
-          onChange={(patch) => {
-            setFieldsEdit({ ...fieldsEdit, ...patch });
-            setMyProfile(g.me, patch)
-              .then(() => toast(t('saved')))
-              .catch(() => toast(t('saveError')));
-          }}
-        />
-        <View style={{ marginTop: 18 }}>
-          <LanguagePicker />
-        </View>
-        <Row style={{ justifyContent: 'space-between', marginTop: 16 }}>
-          <P>{t('notifChat')}</P>
-          <Switch value={prefs.notifyChat !== false} onValueChange={(v) => setNotifyChat(g.me, v).catch(() => toast(t('saveError')))} trackColor={{ true: brand.green }} />
-        </Row>
-        {!!prefs.blocked?.length && (
-          <View style={{ marginTop: 16 }}>
-            <Text style={{ color: c.ink, fontWeight: '700', marginBottom: 6 }}>{t('blockedTitle')}</Text>
-            {prefs.blocked.map((u) => (
-              <Row key={u} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
-                <P>{g.nameOf(u)}</P>
-                <Btn small kind="ghost" title={t('unblock')} onPress={() => setBlocked(g.me, u, false).catch(() => toast(t('saveError')))} />
-              </Row>
-            ))}
-          </View>
-        )}
-      </Card>
+      {g.isAdmin && <JoinRequests />}
 
       {g.isAdmin && (
         <Card>
@@ -173,6 +111,8 @@ export function GroupTab() {
           </Row>
         </Card>
       )}
+
+      {g.isAdmin && <OpenGroupSettings />}
 
       <Card>
         <H2>{g.isAdmin ? t('levelsTitle') : t('members', { n: ids.length })}</H2>
@@ -226,9 +166,6 @@ export function GroupTab() {
             onPress={() => (sure === 'leave' ? leaveGroup(g.gid, g.me).then(g.onExit, () => toast(t('saveError'))) : setSure('leave'))}
           />
         )}
-        <Btn kind="ghost" title={t('logout')} onPress={logout} />
-        <Btn kind="ghost" small title={t('privacy')} onPress={() => Linking.openURL(PRIVACY_URL)} style={{ borderWidth: 0 }} />
-        <Btn kind="ghost" small title={t('terms')} onPress={() => Linking.openURL(TERMS_URL)} style={{ borderWidth: 0 }} />
       </Row>
     </ScrollView>
   );

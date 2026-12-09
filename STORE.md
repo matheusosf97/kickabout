@@ -72,6 +72,7 @@ A configuração do Firebase vai para os builds pelo `eas.json` (perfil `base`),
    - **Conteúdo do usuário → Fotos ou vídeos** (comprovantes): vinculado, *Funcionalidade do app*.
    - **Conteúdo do usuário → Outro conteúdo do usuário** (chat, presença, estatísticas): vinculado, *Funcionalidade do app*.
    - **Identificadores → ID do usuário:** vinculado, *Funcionalidade do app*.
+   - **Localização → Localização precisa:** vinculada, *Funcionalidade do app*. É só o local da quadra que o organizador salva quando deixa o grupo aberto. A busca "perto de mim" usa a posição só no celular e não envia nada.
    - URL da política de privacidade: a do item A.5.
 4. **Classificação etária:** responda *Mensagens e chat* / *conteúdo gerado pelo usuário* = **Sim**. Todo o resto (violência, apostas, conteúdo médico, web sem restrição etc.) = **Não**. O resultado esperado é **12+ ou 13+**.
 5. **Categoria:** principal **Esportes**, secundária **Redes sociais**. Preço **Grátis**. Disponibilidade: todos os países, ou só os que quiser.
@@ -102,12 +103,13 @@ A configuração do Firebase vai para os builds pelo `eas.json` (perfil `base`),
    - **Fotos e vídeos → Fotos** (comprovantes): opcional, *Funcionalidade do app*.
    - **Mensagens → Outras mensagens no app** (chat): opcional, *Funcionalidade do app*.
    - **Atividade no app → Outro conteúdo gerado pelo usuário** (presença, gols): *Funcionalidade do app*.
-   - Nenhum dado de localização, financeiro, contatos, saúde ou identificador de publicidade.
+   - **Local → Local exato:** opcional, *Funcionalidade do app*. É só o local da quadra que o organizador salva ao abrir o grupo. A busca "perto de mim" é processada no aparelho e não conta como coleta.
+   - Nenhum dado financeiro, de contatos, de saúde nem identificador de publicidade.
 6. **Conteúdo do app:**
    - Política de privacidade: a URL do item A.5.
    - Anúncios: **não**.
    - Acesso ao app: informe a conta de demonstração (item C.6).
-   - Classificação (IARC): categoria *Rede social / comunicação*. *Usuários interagem* = Sim, *Compartilha localização* = Não, *Compras digitais* = Não.
+   - Classificação (IARC): categoria *Rede social / comunicação*. *Usuários interagem* = Sim, *Compartilha localização* = Sim (o local da quadra de um grupo aberto fica visível para outros usuários), *Compras digitais* = Não.
    - Público-alvo: **18+** (ou 13+). Não marque crianças.
    - Exclusão de conta: a URL de `delete-account.html`.
    - Apps financeiros: **Não**, porque o app não processa pagamentos.
@@ -157,6 +159,8 @@ STATS & RANKING
 • Free games: switch off payments for a casual kickabout
 • Show the team you support: clubs and national teams from all over the world
 • Game times always shown in your own time zone
+• Find open groups near you and join in one tap, or ask the organiser to let you in
+• Make your group open to everyone, or keep it invite-only
 • Group kitty: split the cost of a new ball, or start a kitty for bibs and let everyone chip in
 
 GROUP CHAT
@@ -199,6 +203,8 @@ PAGAMENTO SEM COBRANÇA CHATA
 SORTEIO DE TIMES
 • Sorteie de 2 a 6 times entre os confirmados (ou só quem pagou)
 • Times equilibrados pelo nível de cada jogador (só os organizadores veem)
+• Encontre grupos abertos perto de você e entre num toque, ou peça para o organizador aprovar
+• Deixe seu grupo aberto a todos ou só com convite
 
 ESTATÍSTICAS E RANKING
 • Lance placar, gols, assistências e o craque do jogo

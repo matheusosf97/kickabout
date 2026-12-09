@@ -88,7 +88,7 @@ export function ChatTab() {
               <P muted>“{sel.text.slice(0, 120)}”</P>
               {sel.uid !== g.me && <Btn kind="ghost" title={t('report')} onPress={() => act(() => reportMessage(g.gid, sel, g.me), t('reported'))} />}
               {sel.uid !== g.me && (
-                <Btn kind="ghost" title={t('blockUser', { name: g.nameOf(sel.uid) })} onPress={() => act(() => setBlocked(g.me, sel.uid, true), t('blocked'))} />
+                <Btn kind="ghost" title={t('blockUser', { name: g.nameOf(sel.uid) })} onPress={() => act(() => setBlocked(g.me, sel.uid, true, g.nameOf(sel.uid)), t('blocked'))} />
               )}
               {(sel.uid === g.me || g.isAdmin) && <Btn kind="danger" title={t('deleteMsg')} onPress={() => act(() => deleteMessage(g.gid, sel.id))} />}
               <Btn kind="ghost" title={t('cancel')} onPress={() => setSel(null)} style={{ borderWidth: 0 }} />

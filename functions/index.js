@@ -7,7 +7,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk } = require('./lib');
+const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView } = require('./lib');
 
 initializeApp();
 const db = getFirestore();
@@ -29,7 +29,14 @@ async function send(recipients, build, data) {
   for (const u of recipients) {
     for (const token of u.pushTokens || []) {
       const { title, body } = build(u);
-      messages.push({ to: token, title, body, data, sound: 'default', channelId: 'default' });
+      messages.push({
+        to: token,
+        title,
+        body,
+        data,
+        sound: 'default',
+        channelId: 'default',
+      });
       owner.push({ uid: u.uid, token });
     }
   }
@@ -39,7 +46,10 @@ async function send(recipients, build, data) {
     try {
       const res = await fetch(PUSH_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify(part),
       });
       const json = await res.json().catch(() => ({}));
@@ -49,7 +59,10 @@ async function send(recipients, build, data) {
         tickets.map((tk, j) => {
           const o = owner[i + j];
           if (tk && tk.status === 'error' && tk.details && tk.details.error === 'DeviceNotRegistered' && o) {
-            return db.doc(`users/${o.uid}`).update({ pushTokens: FieldValue.arrayRemove(o.token) }).catch(() => {});
+            return db
+              .doc(`users/${o.uid}`)
+              .update({ pushTokens: FieldValue.arrayRemove(o.token) })
+              .catch(() => {});
           }
           return null;
         }),
@@ -67,6 +80,111 @@ async function getGroup(gid) {
   return s.exists ? { id: s.id, ...s.data() } : null;
 }
 
+// 0) Grupos abertos: cópia pública (só dados seguros) para a busca "perto de mim"
+async function syncPublic(gid, group) {
+  const ref = db.doc(`publicGroups/${gid}`);
+  let nextAt = null;
+  if (group && group.visibility === 'public') {
+    const next = await db.collection(`groups/${gid}/games`).where('when', '>=', Date.now()).orderBy('when').limit(1).get();
+    nextAt = next.empty ? null : next.docs[0].data().when;
+  }
+  const view = publicView(group, nextAt, Date.now());
+  if (view) await ref.set(view);
+  else await ref.delete().catch(() => {});
+}
+
+exports.onGroupWritten = onDocumentWritten('groups/{gid}', async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after && !(before && before.visibility === 'public')) return;
+  if (after && after.visibility !== 'public' && !(before && before.visibility === 'public')) return;
+  await syncPublic(event.params.gid, after);
+});
+
+exports.onGameWrittenPublic = onDocumentWritten('groups/{gid}/games/{gameId}', async (event) => {
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  if (b && a && b.when === a.when) return;
+  const group = await getGroup(event.params.gid);
+  if (group && group.visibility === 'public') await syncPublic(event.params.gid, group);
+});
+
+// Pedido para entrar num grupo aberto -> organizadores
+exports.onJoinRequestCreated = onDocumentCreated('groups/{gid}/joinRequests/{uid}', async (event) => {
+  const r = event.data && event.data.data();
+  const group = await getGroup(event.params.gid);
+  if (!r || !group) return;
+  if ((group.members || []).includes(event.params.uid)) return event.data.ref.delete();
+  const admins = await getUsers(group.admins || []);
+  await send(
+    admins,
+    (u) => ({
+      title: group.name,
+      body: text('joinRequest', u.lang, { name: r.name || '?' }),
+    }),
+    { gid: group.id, tab: 'group' },
+  );
+});
+
+// Organizador aceitou/recusou -> entra no grupo (com ficha de membro) e recebe o aviso
+exports.onJoinRequestUpdated = onDocumentUpdated('groups/{gid}/joinRequests/{uid}', async (event) => {
+  const r = event.data.after.data();
+  const { gid, uid } = event.params;
+  if (!r || !['approved', 'rejected'].includes(r.status)) return;
+  const group = await getGroup(gid);
+  if (!group) return event.data.after.ref.delete();
+  if (r.status === 'approved') {
+    const member = {
+      name: String(r.name || '').slice(0, 40),
+      joinedAt: Date.now(),
+    };
+    if (['gk', 'def', 'mid', 'fwd'].includes(r.pos)) member.pos = r.pos;
+    if ([2, 3, 4].includes(r.selfLevel)) member.selfLevel = r.selfLevel;
+    if (r.team && typeof r.team === 'object' && typeof r.team.name === 'string') {
+      member.team = { id: String(r.team.id || '').slice(0, 80), name: r.team.name.slice(0, 60), cc: String(r.team.cc || '').slice(0, 3) };
+    }
+    const batch = db.batch();
+    batch.update(db.doc(`groups/${gid}`), {
+      members: FieldValue.arrayUnion(uid),
+    });
+    batch.set(db.doc(`groups/${gid}/members/${uid}`), member, {
+      merge: true,
+    });
+    batch.delete(event.data.after.ref);
+    await batch.commit();
+  } else {
+    await event.data.after.ref.delete();
+  }
+  const users = await getUsers([uid]);
+  await send(
+    users,
+    (u) => ({
+      title: group.name,
+      body: text(r.status === 'approved' ? 'joinApproved' : 'joinRejected', u.lang, { group: group.name }),
+    }),
+    {
+      gid,
+      tab: 'game',
+    },
+  );
+});
+
+// Alguém entrou sozinho num grupo de entrada livre -> organizadores
+exports.onMemberCreated = onDocumentCreated('groups/{gid}/members/{uid}', async (event) => {
+  const m = event.data && event.data.data();
+  const group = await getGroup(event.params.gid);
+  if (!m || !group || group.visibility !== 'public' || group.joinMode !== 'open' || m.via !== 'explore') return;
+  const admins = await getUsers((group.admins || []).filter((a) => a !== event.params.uid));
+  await send(
+    admins,
+    (u) => ({
+      title: group.name,
+      body: text('joinOpen', u.lang, { name: m.name || '?' }),
+    }),
+    { gid: group.id, tab: 'group' },
+  );
+});
+
 // 1) Jogo novo -> todos do grupo (menos quem criou)
 exports.onGameCreated = onDocumentCreated('groups/{gid}/games/{gameId}', async (event) => {
   const game = event.data && event.data.data();
@@ -76,7 +194,12 @@ exports.onGameCreated = onDocumentCreated('groups/{gid}/games/{gameId}', async (
   const users = await getUsers((group.members || []).filter((u) => u !== game.createdBy));
   await send(
     users,
-    (u) => ({ title: group.name, body: text('newGame', u.lang, { date: formatDate(game.when, u.lang, u.timeZone || group.timeZone) }) }),
+    (u) => ({
+      title: group.name,
+      body: text('newGame', u.lang, {
+        date: formatDate(game.when, u.lang, u.timeZone || group.timeZone),
+      }),
+    }),
     { gid: group.id, gameId: event.params.gameId, tab: 'game' },
   );
 });
@@ -92,14 +215,32 @@ exports.onGameUpdated = onDocumentUpdated('groups/{gid}/games/{gameId}', async (
 
   if (after.teams && after.teams.length && !sameTeams(before.teams, after.teams)) {
     const users = await getUsers(players);
-    await send(users, (u) => ({ title: group.name, body: text('teamsOut', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), data);
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text('teamsOut', u.lang, {
+          date: formatDate(after.when, u.lang, u.timeZone || group.timeZone),
+        }),
+      }),
+      data,
+    );
   } else if ((after.resultAt && !before.resultAt) || (after.stats && !before.stats && !after.resultAt)) {
     // primeiro resultado lançado: avisa quem jogou, menos quem lançou
     const users = await getUsers(players.filter((u) => u !== after.resultBy));
-    await send(users, (u) => ({ title: group.name, body: text('resultIn', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), {
-      ...data,
-      tab: 'ranking',
-    });
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text('resultIn', u.lang, {
+          date: formatDate(after.when, u.lang, u.timeZone || group.timeZone),
+        }),
+      }),
+      {
+        ...data,
+        tab: 'ranking',
+      },
+    );
   }
 });
 
@@ -121,12 +262,26 @@ exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{ui
     const member = await db.doc(`groups/${gid}/members/${uid}`).get();
     const name = (member.exists && member.data().name) || '?';
     const admins = await getUsers((group.admins || []).filter((a) => a !== uid));
-    await send(admins, (u) => ({ title: group.name, body: text('receiptSent', u.lang, { name }) }), data);
+    await send(
+      admins,
+      (u) => ({
+        title: group.name,
+        body: text('receiptSent', u.lang, { name }),
+      }),
+      data,
+    );
   }
   // pago / recusado -> o jogador
   if (prev !== after.status && (after.status === 'paid' || after.status === 'rejected') && after.reviewedBy !== uid) {
     const users = await getUsers([uid]);
-    await send(users, (u) => ({ title: group.name, body: text(after.status, u.lang, { date: date(u) }) }), data);
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text(after.status, u.lang, { date: date(u) }),
+      }),
+      data,
+    );
   }
   // saiu da lista -> avisa quem saiu da espera
   if (before && before.going && !after.going) {
@@ -135,7 +290,14 @@ exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{ui
     const promoted = promotedAfterDrop({ uid, at: before.at }, goingAfter, game.spots || 14);
     if (promoted) {
       const users = await getUsers([promoted]);
-      await send(users, (u) => ({ title: group.name, body: text('spotOpened', u.lang, { date: date(u) }) }), data);
+      await send(
+        users,
+        (u) => ({
+          title: group.name,
+          body: text('spotOpened', u.lang, { date: date(u) }),
+        }),
+        data,
+      );
     }
   }
 });
@@ -150,7 +312,10 @@ exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', as
   const name = (member.exists && member.data().name) || m.name || '';
   const users = (await getUsers((group.members || []).filter((u) => u !== m.uid))).filter((u) => u.notifyChat !== false);
   const body = String(m.text || '').slice(0, 140);
-  await send(users, () => ({ title: `${group.name} · ${name}`, body }), { gid: group.id, tab: 'chat' });
+  await send(users, () => ({ title: `${group.name} · ${name}`, body }), {
+    gid: group.id,
+    tab: 'chat',
+  });
 });
 
 // 4a) Caixa: nova compra dividida / vaquinha -> quem participa
@@ -169,7 +334,12 @@ exports.onExpenseCreated = onDocumentCreated('groups/{gid}/expenses/{eid}', asyn
       title: group.name,
       body:
         e.kind === 'split'
-          ? text('expSplit', u.lang, { name, title: e.title, total: formatMoney(e.total, group.currency, u.lang), share: formatMoney(share, group.currency, u.lang) })
+          ? text('expSplit', u.lang, {
+              name,
+              title: e.title,
+              total: formatMoney(e.total, group.currency, u.lang),
+              share: formatMoney(share, group.currency, u.lang),
+            })
           : text('expKitty', u.lang, { name, title: e.title }),
     }),
     { gid: group.id, tab: 'kitty' },
@@ -190,12 +360,30 @@ exports.onContribWritten = onDocumentWritten('groups/{gid}/expenses/{eid}/contri
   if (after.status === 'review' && after.receiptAt && (!before || before.receiptAt !== after.receiptAt)) {
     const name = await memberName(gid, uid);
     const receivers = await getUsers([e.createdBy].filter((x) => x !== uid));
-    await send(receivers, (u) => ({ title: group.name, body: text('contribSent', u.lang, { name, amount: amount(u), title: e.title }) }), data);
+    await send(
+      receivers,
+      (u) => ({
+        title: group.name,
+        body: text('contribSent', u.lang, {
+          name,
+          amount: amount(u),
+          title: e.title,
+        }),
+      }),
+      data,
+    );
   }
   const prev = before ? before.status : null;
   if (prev !== after.status && (after.status === 'paid' || after.status === 'rejected') && after.reviewedBy !== uid) {
     const users = await getUsers([uid]);
-    await send(users, (u) => ({ title: group.name, body: text(after.status === 'paid' ? 'contribPaid' : 'contribRejected', u.lang, { amount: amount(u), title: e.title }) }), data);
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text(after.status === 'paid' ? 'contribPaid' : 'contribRejected', u.lang, { amount: amount(u), title: e.title }),
+      }),
+      data,
+    );
   }
 });
 
@@ -210,13 +398,20 @@ exports.onReportCreated = onDocumentCreated('groups/{gid}/reports/{reportId}', a
   if (!group) return;
   const admins = await getUsers(group.admins || []);
   await send(admins, (u) => ({ title: group.name, body: text('reported', u.lang) }), { gid: group.id, tab: 'chat' });
-  logger.warn('message reported', { gid: group.id, report: event.data && event.data.data() });
+  logger.warn('message reported', {
+    gid: group.id,
+    report: event.data && event.data.data(),
+  });
 });
 
 // 5) Lembrete ~24h antes para quem confirmou e ainda não pagou
 exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: 'UTC' }, async () => {
   const now = Date.now();
-  const q = await db.collectionGroup('games').where('when', '>=', now).where('when', '<=', now + 24 * 3600 * 1000).get();
+  const q = await db
+    .collectionGroup('games')
+    .where('when', '>=', now)
+    .where('when', '<=', now + 24 * 3600 * 1000)
+    .get();
   for (const g of q.docs) {
     const game = g.data();
     if (game.reminderSent || !(game.price > 0)) continue; // jogo grátis não tem lembrete de pagamento
@@ -231,11 +426,20 @@ exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: '
       .filter((r) => r.status === 'pending' || r.status === 'rejected')
       .map((r) => r.uid);
     const users = await getUsers(unpaid);
-    await send(users, (u) => ({ title: group.name, body: text('reminder', u.lang, { date: formatDate(game.when, u.lang, u.timeZone || group.timeZone) }) }), {
-      gid,
-      gameId: g.id,
-      tab: 'game',
-    });
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text('reminder', u.lang, {
+          date: formatDate(game.when, u.lang, u.timeZone || group.timeZone),
+        }),
+      }),
+      {
+        gid,
+        gameId: g.id,
+        tab: 'game',
+      },
+    );
     await g.ref.update({ reminderSent: true });
   }
 });
@@ -251,22 +455,36 @@ exports.onAccountDeleted = functionsV1
     const uid = user.uid;
     const bucket = getStorage().bucket();
     const [files] = await bucket.getFiles({ prefix: 'receipts/' }).catch(() => [[]]);
-    await Promise.all(files.filter((f) => f.name.split('/').pop().startsWith(uid + '-')).map((f) => f.delete().catch(() => {})));
+    await Promise.all(
+      files
+        .filter((f) =>
+          f.name
+            .split('/')
+            .pop()
+            .startsWith(uid + '-'),
+        )
+        .map((f) => f.delete().catch(() => {})),
+    );
 
     const msgs = await db.collectionGroup('messages').where('uid', '==', uid).get();
     const rsvps = await db.collectionGroup('rsvps').where('uid', '==', uid).get();
     const contribs = await db.collectionGroup('contribs').where('uid', '==', uid).get();
     const groups = await db.collection('groups').where('members', 'array-contains', uid).get();
+    const requests = await db.collectionGroup('joinRequests').where('uid', '==', uid).get();
     const writer = db.bulkWriter();
     msgs.docs.forEach((d) => writer.delete(d.ref));
     rsvps.docs.forEach((d) => writer.delete(d.ref));
     contribs.docs.forEach((d) => writer.delete(d.ref));
+    requests.docs.forEach((d) => writer.delete(d.ref));
     const emptyGroups = [];
     groups.docs.forEach((g) => {
       const data = g.data();
       const others = (data.members || []).filter((m) => m !== uid);
       if (!others.length) return emptyGroups.push(g); // só ele: apaga o grupo todo
-      const update = { members: FieldValue.arrayRemove(uid), admins: FieldValue.arrayRemove(uid) };
+      const update = {
+        members: FieldValue.arrayRemove(uid),
+        admins: FieldValue.arrayRemove(uid),
+      };
       if (data.ownerId === uid) {
         // passa o grupo para outro organizador, ou para o membro mais antigo da lista
         const next = (data.admins || []).find((a) => a !== uid) || others[0];
@@ -279,8 +497,18 @@ exports.onAccountDeleted = functionsV1
     writer.delete(db.doc(`users/${uid}`));
     await writer.close();
     for (const g of emptyGroups) {
-      if (g.data().code) await db.doc(`codes/${g.data().code}`).delete().catch(() => {});
+      if (g.data().code)
+        await db
+          .doc(`codes/${g.data().code}`)
+          .delete()
+          .catch(() => {});
       await db.recursiveDelete(g.ref);
     }
-    logger.info('account data deleted', { uid, receipts: files.length, messages: msgs.size, rsvps: rsvps.size, groupsDeleted: emptyGroups.length });
+    logger.info('account data deleted', {
+      uid,
+      receipts: files.length,
+      messages: msgs.size,
+      rsvps: rsvps.size,
+      groupsDeleted: emptyGroups.length,
+    });
   });

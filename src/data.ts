@@ -14,14 +14,17 @@ import {
   orderBy,
   query,
   setDoc,
+  startAt,
+  endAt,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { distanceBetween, geohashForLocation, geohashQueryBounds } from 'geofire-common';
 import { deleteUser, User } from 'firebase/auth';
 import { db, storage } from './firebase';
-import type { Contrib, Expense, FavTeam, Game, Group, Member, Message, Position, Rsvp, PayStatus } from './types';
+import type { Contrib, Expense, FavTeam, Game, Group, JoinRequest, Member, Message, Position, PublicGroup, Rsvp, PayStatus } from './types';
 import type { Ratings } from './skill';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -106,12 +109,17 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string> }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
-export const setBlocked = (uid: string, other: string, on: boolean) =>
-  setDoc(doc(db, 'users', uid), { blocked: on ? arrayUnion(other) : arrayRemove(other) }, { merge: true });
+// o nome fica guardado junto para a lista de bloqueados em "Minha conta" (fora de qualquer grupo)
+export const setBlocked = (uid: string, other: string, on: boolean, name?: string) =>
+  setDoc(
+    doc(db, 'users', uid),
+    { blocked: on ? arrayUnion(other) : arrayRemove(other), blockedNames: { [other]: on ? (name ?? '') : deleteField() } },
+    { merge: true },
+  );
 export const deleteMessage = (gid: string, id: string) => deleteDoc(doc(db, 'groups', gid, 'messages', id));
 export const reportMessage = (gid: string, m: Message, by: string) =>
   addDoc(collection(db, 'groups', gid, 'reports'), { msgId: m.id, text: m.text, reportedUid: m.uid, by, at: Date.now() });
@@ -122,12 +130,13 @@ export const setNotifyChat = (uid: string, on: boolean) => setDoc(doc(db, 'users
 // perfil de jogador: time do coração, posição e autoavaliação.
 // Fica em users/{uid} e é copiado para o membro em cada grupo, para a galera (e o sorteio) ver.
 export interface PlayerProfile {
+  name?: string;
   team?: FavTeam | null;
   pos?: Position | null;
   selfLevel?: number | null;
 }
 const PROFILE_KEYS = ['team', 'pos', 'selfLevel'] as const;
-const present = (p: PlayerProfile) => Object.fromEntries(PROFILE_KEYS.filter((k) => p[k] != null).map((k) => [k, p[k]]));
+const present = (p: Omit<PlayerProfile, 'name'>) => Object.fromEntries(PROFILE_KEYS.filter((k) => p[k] != null).map((k) => [k, p[k]]));
 
 export async function saveUserName(uid: string, name: string, profile: PlayerProfile = {}) {
   await setDoc(doc(db, 'users', uid), { name, ...present(profile) }, { merge: true });
@@ -174,10 +183,67 @@ export async function joinGroup(uid: string, name: string, code: string): Promis
   const c = await getDoc(doc(db, 'codes', code.trim().toUpperCase()));
   if (!c.exists()) return null;
   const gid = (c.data() as { gid: string }).gid;
-  await updateDoc(doc(db, 'groups', gid), { members: arrayUnion(uid) });
+  await updateDoc(doc(db, 'groups', gid), { members: arrayUnion(uid), joinCode: code.trim().toUpperCase() });
   await setDoc(doc(db, 'groups', gid, 'members', uid), { name, joinedAt: Date.now(), ...(await myProfile(uid)) }, { merge: true });
   return gid;
 }
+
+// ---------- grupos abertos ----------
+
+/** Busca grupos abertos num raio (km) a partir de um ponto, do mais perto ao mais longe. */
+export async function searchNearby(lat: number, lng: number, radiusKm: number): Promise<PublicGroup[]> {
+  const center: [number, number] = [lat, lng];
+  const bounds = geohashQueryBounds(center, radiusKm * 1000);
+  const snaps = await Promise.all(bounds.map(([a, b]) => getDocs(query(collection(db, 'publicGroups'), orderBy('geohash'), startAt(a), endAt(b), limit(100)))));
+  const seen = new Map<string, PublicGroup>();
+  for (const snap of snaps)
+    for (const d of snap.docs) {
+      const g = { id: d.id, ...(d.data() as Omit<PublicGroup, 'id'>) };
+      const km = distanceBetween([g.lat, g.lng], center);
+      if (km <= radiusKm) seen.set(d.id, { ...g, distanceKm: km });
+    }
+  return [...seen.values()].sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+}
+
+/** Sem localização: os grupos abertos atualizados mais recentemente. */
+export async function recentPublicGroups(): Promise<PublicGroup[]> {
+  const snap = await getDocs(query(collection(db, 'publicGroups'), orderBy('updatedAt', 'desc'), limit(50)));
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PublicGroup, 'id'>) }));
+}
+
+export const geoFields = (lat: number, lng: number) => ({ geo: { lat, lng }, geohash: geohashForLocation([lat, lng], 9) });
+
+/** Entrar direto num grupo de entrada livre. */
+export async function joinOpenGroup(uid: string, name: string, gid: string) {
+  await updateDoc(doc(db, 'groups', gid), { members: arrayUnion(uid) });
+  await setDoc(doc(db, 'groups', gid, 'members', uid), { name, joinedAt: Date.now(), ...(await myProfile(uid)) }, { merge: true });
+}
+
+/** Pedir para entrar (o organizador aceita ou recusa). */
+export async function requestJoin(uid: string, name: string, gid: string, note: string) {
+  const n = note.trim().slice(0, 200);
+  await setDoc(doc(db, 'groups', gid, 'joinRequests', uid), { uid, name: name.slice(0, 40), at: Date.now(), status: 'pending', ...(n ? { note: n } : {}), ...(await myProfile(uid)) });
+}
+export const cancelJoinRequest = (uid: string, gid: string) => deleteDoc(doc(db, 'groups', gid, 'joinRequests', uid));
+export async function myJoinRequest(uid: string, gid: string): Promise<JoinRequest | null> {
+  const s = await getDoc(doc(db, 'groups', gid, 'joinRequests', uid)).catch(() => null);
+  return s?.exists() ? (s.data() as JoinRequest) : null;
+}
+
+export function useJoinRequests(gid: string, isAdmin: boolean) {
+  const [list, setList] = useState<JoinRequest[]>([]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    return onSnapshot(
+      query(collection(db, 'groups', gid, 'joinRequests'), orderBy('at')),
+      (s) => setList(s.docs.map((d) => d.data() as JoinRequest).filter((r) => r.status === 'pending')),
+      () => setList([]),
+    );
+  }, [gid, isAdmin]);
+  return isAdmin ? list : [];
+}
+export const reviewJoinRequest = (gid: string, uid: string, status: 'approved' | 'rejected') =>
+  updateDoc(doc(db, 'groups', gid, 'joinRequests', uid), { status });
 
 export async function leaveGroup(gid: string, uid: string) {
   await deleteDoc(doc(db, 'groups', gid, 'members', uid)).catch(() => {});

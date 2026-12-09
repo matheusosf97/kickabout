@@ -3,11 +3,9 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
-import { logout } from '../push';
-import { createGroup, deleteAccount, joinGroup, useMyGroups } from '../data';
+import { createGroup, joinGroup, useMyGroups } from '../data';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
-import { LanguagePicker } from './LanguagePicker';
 import { FormatPicker } from './common';
 
 // moeda do país do celular (no web o currencyCode pode faltar, então usa a região)
@@ -20,7 +18,7 @@ function defaultCurrency() {
   return l?.currencyCode || REGION_CURRENCY[(l?.regionCode || '').toUpperCase()] || 'USD';
 }
 
-export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: string) => void }) {
+export function GroupsScreen({ user, onOpen, onAccount, onExplore }: { user: User; onOpen: (gid: string) => void; onAccount: () => void; onExplore: () => void }) {
   const { t } = useI18n();
   const c = useColors();
   const toast = useToast();
@@ -30,7 +28,6 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
   const [code, setCode] = useState('');
   const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: defaultCurrency(), price: '', spots: '14', format: 7 });
   const [busy, setBusy] = useState(false);
-  const [sureDel, setSureDel] = useState(false);
   const myName = user.displayName || user.email?.split('@')[0] || 'Player';
 
   const doCreate = async () => {
@@ -72,7 +69,13 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 20, paddingBottom: 22, paddingHorizontal: 20 }}>
-        <P style={{ color: '#ffffffc0' }}>⚽ {t('appName')}</P>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+          <P style={{ color: '#ffffffc0' }}>⚽ {t('appName')}</P>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('myAccount')} onPress={onAccount} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{t('myAccount')}</Text>
+            <Avatar name={myName} size={32} light />
+          </Pressable>
+        </Row>
         <H1 color="#fff">{t('myGroups')}</H1>
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
@@ -100,6 +103,7 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
           <Row style={{ marginBottom: 20 }}>
             <Btn title={t('createGroup')} kind="accent" onPress={() => setMode('create')} style={{ flexGrow: 1 }} />
             <Btn title={t('joinGroup')} kind="ghost" onPress={() => setMode('join')} style={{ flexGrow: 1 }} />
+            <Btn title={t('exploreGroups')} kind="ghost" onPress={onExplore} style={{ flexGrow: 1, flexBasis: '100%' }} />
           </Row>
         )}
 
@@ -139,26 +143,6 @@ export function GroupsScreen({ user, onOpen }: { user: User; onOpen: (gid: strin
           </Card>
         )}
 
-        <Card>
-          <LanguagePicker />
-          <Row style={{ marginTop: 16 }}>
-            <Btn title={t('logout')} kind="ghost" small onPress={logout} />
-            <Btn
-              title={sureDel ? t('deleteAccountConfirm') : t('deleteAccount')}
-              kind="danger"
-              small
-              onPress={async () => {
-                if (!sureDel) return setSureDel(true);
-                try {
-                  await deleteAccount(user, groups ?? []);
-                } catch (e: any) {
-                  toast(e?.code === 'auth/requires-recent-login' ? t('reloginNeeded') : t('saveError'));
-                  setSureDel(false);
-                }
-              }}
-            />
-          </Row>
-        </Card>
       </View>
     </ScrollView>
   );

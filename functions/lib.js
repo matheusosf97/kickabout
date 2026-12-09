@@ -16,6 +16,10 @@ const T = {
     contribSent: '{name} sent {amount} for {title}.',
     contribPaid: 'Your {amount} for {title} was confirmed. Thanks!',
     contribRejected: 'Your payment for {title} was not found. Please send another receipt.',
+    joinRequest: '{name} wants to join the group. Open the group to accept or decline.',
+    joinOpen: '{name} joined the group.',
+    joinApproved: 'You are in! Welcome to {group}.',
+    joinRejected: 'Your request to join {group} was not accepted this time.',
   },
   pt: {
     newGame: 'Pelada marcada: {date}. Toque para confirmar presença.',
@@ -32,6 +36,10 @@ const T = {
     contribSent: '{name} enviou {amount} para {title}.',
     contribPaid: 'Seus {amount} para {title} foram confirmados. Valeu!',
     contribRejected: 'Seu pagamento para {title} não foi encontrado. Envie outro comprovante.',
+    joinRequest: '{name} quer entrar no grupo. Abra o grupo para aceitar ou recusar.',
+    joinOpen: '{name} entrou no grupo.',
+    joinApproved: 'Pedido aceito! Bem-vindo(a) ao {group}.',
+    joinRejected: 'Seu pedido para entrar no {group} não foi aceito desta vez.',
   },
   es: {
     newGame: 'Nuevo partido {date}. Toca para confirmar tu cupo.',
@@ -48,6 +56,10 @@ const T = {
     contribSent: '{name} envió {amount} para {title}.',
     contribPaid: 'Se confirmaron tus {amount} para {title}. ¡Gracias!',
     contribRejected: 'No se encontró tu pago para {title}. Envía otro comprobante.',
+    joinRequest: '{name} quiere unirse al grupo. Abre el grupo para aceptar o rechazar.',
+    joinOpen: '{name} se unió al grupo.',
+    joinApproved: '¡Aceptado! Bienvenido(a) a {group}.',
+    joinRejected: 'Tu solicitud para unirte a {group} no fue aceptada esta vez.',
   },
 };
 const LOCALE = { en: 'en-AU', pt: 'pt-BR', es: 'es-ES' };
@@ -71,6 +83,28 @@ function formatDate(when, l, timeZone) {
   }
 }
 
+// Dados públicos de um grupo aberto (o que aparece na busca "perto de mim"). Nada de Pix, código ou lista de membros.
+function publicView(g, nextAt, now) {
+  if (!g || g.visibility !== 'public' || !g.geo || typeof g.geo.lat !== 'number' || typeof g.geo.lng !== 'number' || !g.geohash) return null;
+  return {
+    name: String(g.name || '').slice(0, 60),
+    location: String(g.location || '').slice(0, 120),
+    about: String(g.about || '').slice(0, 300),
+    lat: g.geo.lat,
+    lng: g.geo.lng,
+    geohash: String(g.geohash),
+    format: g.format || null,
+    price: typeof g.price === 'number' ? g.price : 0,
+    currency: g.currency || '',
+    spots: g.spots || null,
+    joinMode: g.joinMode === 'open' ? 'open' : 'request',
+    memberCount: (g.members || []).length,
+    timeZone: g.timeZone || 'UTC',
+    nextAt: nextAt || null,
+    updatedAt: now,
+  };
+}
+
 function text(key, l, vars = {}) {
   let s = T[lang(l)][key] || T.en[key] || key;
   for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v));
@@ -87,7 +121,10 @@ function promotedAfterDrop(dropped, goingAfter, spots) {
 
 function formatMoney(n, currency, l) {
   try {
-    return new Intl.NumberFormat(LOCALE[lang(l)], { style: 'currency', currency: currency || 'AUD' }).format(n || 0);
+    return new Intl.NumberFormat(LOCALE[lang(l)], {
+      style: 'currency',
+      currency: currency || 'AUD',
+    }).format(n || 0);
   } catch {
     return `${currency || ''} ${(n || 0).toFixed(2)}`;
   }
@@ -108,4 +145,15 @@ function chunk(arr, n) {
   return out;
 }
 
-module.exports = { T, text, formatDate, formatMoney, shareOf, lang, promotedAfterDrop, sameTeams, chunk };
+module.exports = {
+  publicView,
+  T,
+  text,
+  formatDate,
+  formatMoney,
+  shareOf,
+  lang,
+  promotedAfterDrop,
+  sameTeams,
+  chunk,
+};
