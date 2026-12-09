@@ -139,6 +139,8 @@ exports.onGroupWritten = onDocumentWritten('groups/{gid}', async (event) => {
     if (after) owners.add(after.ownerId);
   }
   for (const uid of owners) await ownerSync(uid).catch((e) => logger.warn('ownerSync', e));
+  // grupo excluído pelo dono: apaga jogos, chat, caixinha etc.
+  if (!after && before) await db.recursiveDelete(db.doc(`groups/${event.params.gid}`)).catch((e) => logger.warn('group cleanup', e));
   if (!after && !(before && before.visibility === 'public')) return;
   if (after && after.visibility !== 'public' && !(before && before.visibility === 'public')) return;
   await syncPublic(event.params.gid, after);
@@ -666,6 +668,15 @@ exports.onStatsRequest = onDocumentCreated('adminStats/summary/requests/{id}', a
   const by = event.data && event.data.data().by;
   if (ADMIN_UIDS.includes(by)) await computeStats();
   await event.data.ref.delete().catch(() => {});
+});
+
+// garante o painel mesmo antes do agendador rodar: quando o dono abre o app (markSeen grava users/{uid})
+exports.onAdminSeen = onDocumentWritten('users/{uid}', async (event) => {
+  const uid = event.params.uid;
+  if (!ADMIN_UIDS.includes(uid)) return;
+  const after = event.data && event.data.after && event.data.after.data();
+  if (!after || after.appAdmin === true) return;
+  await computeStats();
 });
 
 // 5c) Pro: cobrança automática. Quem estava na lista e não pagou recebe lembrete 1, 2 e 3 dias depois do jogo.

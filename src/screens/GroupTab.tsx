@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { leaveGroup, removeMember, setAdmin, clearRating, setRating, updateGroup } from '../data';
+import { deleteGroup, leaveGroup, removeMember, setAdmin, clearRating, setRating, updateGroup } from '../data';
 import { posLabel } from './PlayerFields';
 import type { Key } from '../i18n';
 import { teamLabel } from '../teams';
@@ -167,6 +167,16 @@ export function GroupTab() {
           />
         )}
       </Row>
+      {isOwner(g.me) && (
+        <View style={{ gap: 6 }}>
+          <Btn
+            kind="danger"
+            title={sure === 'deleteGroup' ? t('deleteGroupConfirm') : t('deleteGroup')}
+            onPress={() => (sure === 'deleteGroup' ? deleteGroup(g.gid).then(g.onExit, () => toast(t('saveError'))) : setSure('deleteGroup'))}
+          />
+          <Text style={{ color: c.mut, fontSize: 12 }}>{t('deleteGroupHint')}</Text>
+        </View>
+      )}
     </ScrollView>
   );
 }

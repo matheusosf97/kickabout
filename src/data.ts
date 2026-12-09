@@ -255,6 +255,8 @@ export async function leaveGroup(gid: string, uid: string) {
   await updateDoc(doc(db, 'groups', gid), { members: arrayRemove(uid), admins: arrayRemove(uid) });
 }
 
+export const deleteGroup = (gid: string) => deleteDoc(doc(db, 'groups', gid));
+
 export async function removeMember(gid: string, uid: string) {
   await updateDoc(doc(db, 'groups', gid), { members: arrayRemove(uid), admins: arrayRemove(uid) });
   await deleteDoc(doc(db, 'groups', gid, 'members', uid)).catch(() => {});
@@ -481,7 +483,7 @@ export const saveResult = (gid: string, gameId: string, by: string, data: { scor
 export async function markSeen(uid: string) {
   const d = new Date();
   const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  const key = `seen:${uid}`;
+  const key = `seen2:${uid}`;
   if ((await AsyncStorage.getItem(key).catch(() => null)) === today) return;
   await setDoc(doc(db, 'users', uid), { lastSeenAt: Date.now(), platform: Platform.OS }, { merge: true });
   await AsyncStorage.setItem(key, today).catch(() => {});
