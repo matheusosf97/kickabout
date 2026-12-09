@@ -92,6 +92,18 @@ export interface Game {
   mvp?: string;
   resultAt?: number | null; // quando o resultado foi lançado
   resultBy?: string; // quem lançou
+  bench?: string[]; // ficou de fora no sorteio (entra na próxima)
+  drawnBy?: string; // quem sorteou
+  drawnAt?: number;
+}
+
+/** Panelinha: amigos que querem cair no mesmo time no sorteio. */
+export interface Squad {
+  id: string;
+  name: string;
+  members: string[];
+  createdBy: string;
+  at: number;
 }
 
 export interface Rsvp {

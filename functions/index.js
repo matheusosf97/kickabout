@@ -287,7 +287,7 @@ exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{ui
   if (before && before.going && !after.going) {
     const q = await db.collection(`groups/${gid}/games/${gameId}/rsvps`).where('going', '==', true).get();
     const goingAfter = q.docs.map((d) => ({ uid: d.id, at: d.data().at })).sort((a, b) => a.at - b.at);
-    const promoted = promotedAfterDrop({ uid, at: before.at }, goingAfter, game.spots || 14);
+    const promoted = promotedAfterDrop({ uid, at: before.at }, goingAfter, game.spots === 0 ? Infinity : game.spots || 14);
     if (promoted) {
       const users = await getUsers([promoted]);
       await send(
@@ -422,7 +422,7 @@ exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: '
     const unpaid = rs.docs
       .map((d) => ({ uid: d.id, ...d.data() }))
       .sort((a, b) => a.at - b.at)
-      .slice(0, game.spots || 14)
+      .slice(0, game.spots === 0 ? Infinity : game.spots || 14)
       .filter((r) => r.status === 'pending' || r.status === 'rejected')
       .map((r) => r.uid);
     const users = await getUsers(unpaid);
@@ -471,11 +471,13 @@ exports.onAccountDeleted = functionsV1
     const contribs = await db.collectionGroup('contribs').where('uid', '==', uid).get();
     const groups = await db.collection('groups').where('members', 'array-contains', uid).get();
     const requests = await db.collectionGroup('joinRequests').where('uid', '==', uid).get();
+    const squads = await db.collectionGroup('squads').where('members', 'array-contains', uid).get();
     const writer = db.bulkWriter();
     msgs.docs.forEach((d) => writer.delete(d.ref));
     rsvps.docs.forEach((d) => writer.delete(d.ref));
     contribs.docs.forEach((d) => writer.delete(d.ref));
     requests.docs.forEach((d) => writer.delete(d.ref));
+    squads.docs.forEach((d) => ((d.data().members || []).length <= 1 ? writer.delete(d.ref) : writer.update(d.ref, { members: FieldValue.arrayRemove(uid) })));
     const emptyGroups = [];
     groups.docs.forEach((g) => {
       const data = g.data();

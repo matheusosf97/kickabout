@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { drawTeams, teamStrength } from "../draw";
-import { updateGame, useRsvps, saveResult } from "../data";
+import { drawGame, suggestTeams, teamStrength } from "../draw";
+import { saveDraw, useRsvps, saveResult, useSquads } from "../data";
+import { Squads } from "./Squads";
 import { useI18n } from "../i18n";
 import type { PlayerStat } from "../types";
 import {
@@ -38,41 +39,53 @@ export function TeamsTab() {
   const [chosenCount, setCount] = useState<number | null>(null);
   const [onlyPaid, setOnlyPaid] = useState(false);
   const [balanced, setBalanced] = useState(true);
+  const [benchExtra, setBenchExtra] = useState(true);
+  const [keepSquads, setKeepSquads] = useState(true);
+  const squads = useSquads(g.gid);
   const [busy, setBusy] = useState(false);
 
   const going = Object.values(rsvps)
     .filter((r) => r.going)
     .sort((a, b) => a.at - b.at)
-    .slice(0, game?.spots ?? 14);
+    .slice(0, game?.spots === 0 ? Infinity : (game?.spots ?? 14));
   const free = !!game && !(game.price > 0);
   const pool = going.filter((r) => free || !onlyPaid || r.status === "paid");
   const fmt = game?.format ?? g.group.format;
   // sugere quantos times cabem: ex. 14 jogadores no campo de 7 = 2 times; 15 no futsal (5) = 3 times
-  const suggested =
-    fmt && pool.length
-      ? Math.min(6, Math.max(2, Math.floor(pool.length / fmt)))
-      : 2;
+  const suggested = suggestTeams(pool.length, fmt);
   const count = chosenCount ?? suggested;
+  // quem sobra: ex. 18 no campo de 5 = 3 times de 5 e 3 de fora
+  const leftover =
+    fmt && pool.length >= fmt * 2 ? pool.length - Math.min(count, Math.floor(pool.length / fmt)) * fmt : 0;
+  const activeSquads = squads
+    .map((s) => s.members.filter((u) => pool.some((r) => r.uid === u)))
+    .filter((m) => m.length >= 2);
+  // organizador sempre; quem confirmou presença, se o grupo deixar
+  const canDraw =
+    g.isAdmin ||
+    (g.group.playersCanScore !== false &&
+      !!rsvps[g.me]?.going &&
+      !game?.resultAt);
 
   const draw = async () => {
     if (!game || pool.length < 2) return toast(t("notEnough"));
     setBusy(true);
     try {
-      const teams = drawTeams(
+      const { teams, bench } = drawGame(
         pool.map((r) => ({
           uid: r.uid,
           rating: g.ratingOf(r.uid),
           pos: g.members[r.uid]?.pos,
         })),
-        count,
-        balanced,
+        {
+          teamCount: count,
+          teamSize: fmt,
+          balanced,
+          benchExtra: benchExtra && leftover > 0,
+          squads: keepSquads ? activeSquads : [],
+        },
       );
-      await updateGame(g.gid, game.id, {
-        teams,
-        teamCount: teams.length,
-        scores: teams.map(() => 0),
-        resultAt: null,
-      });
+      await saveDraw(g.gid, game.id, g.me, teams, bench);
       toast(t("teamsSaved"));
     } catch {
       toast(t("saveError"));
@@ -98,7 +111,7 @@ export function TeamsTab() {
         </Card>
       ) : (
         <>
-          {g.isAdmin && (
+          {canDraw && (
             <Card>
               <H2>{t("drawTitle")}</H2>
               <P muted>{t("drawHint")}</P>
@@ -122,6 +135,31 @@ export function TeamsTab() {
                   />
                 </Row>
               )}
+              {leftover > 0 && (
+                <Row style={{ justifyContent: "space-between", marginTop: 8, flexWrap: "nowrap" }}>
+                  <View style={{ flex: 1 }}>
+                    <P>{t("benchExtra")}</P>
+                    <P muted>{t("benchExtraHint", { n: leftover })}</P>
+                  </View>
+                  <Switch
+                    value={benchExtra}
+                    onValueChange={setBenchExtra}
+                    trackColor={{ true: brand.green }}
+                  />
+                </Row>
+              )}
+              {activeSquads.length > 0 && (
+                <Row style={{ justifyContent: "space-between", marginTop: 8 }}>
+                  <P>
+                    {t("keepSquads")} ({activeSquads.length})
+                  </P>
+                  <Switch
+                    value={keepSquads}
+                    onValueChange={setKeepSquads}
+                    trackColor={{ true: brand.green }}
+                  />
+                </Row>
+              )}
               <Row style={{ justifyContent: "space-between", marginTop: 8 }}>
                 <P>{t("balanced")}</P>
                 <Switch
@@ -134,7 +172,7 @@ export function TeamsTab() {
                 {t("confirmed")}: {pool.length}
               </P>
               <Btn
-                title={game.teams?.length ? t("redraw") : t("drawNow")}
+                title={game.teams?.length ? t("redraw") : t("drawLive")}
                 kind="accent"
                 loading={busy}
                 disabled={pool.length < 2}
@@ -226,11 +264,29 @@ export function TeamsTab() {
             </View>
           )}
 
+          {!!game.bench?.length && (
+            <Card>
+              <H2>{t("benchTitle")}</H2>
+              {game.bench.map((u) => (
+                <Row key={u} style={{ flexWrap: "nowrap", marginTop: 6 }}>
+                  <Avatar name={g.nameOf(u)} size={30} />
+                  <Text style={{ color: c.ink, fontWeight: "600", flex: 1 }}>{g.nameOf(u)}</Text>
+                </Row>
+              ))}
+            </Card>
+          )}
+          {!!game.teams?.length && !!game.drawnBy && (
+            <P muted style={{ marginBottom: 12 }}>
+              🎲 {t("drawnBy", { name: g.nameOf(game.drawnBy) })}
+            </P>
+          )}
+
           {!!game.teams?.length &&
             (g.isAdmin ||
               (g.group.playersCanScore !== false && !!rsvps[g.me]?.going)) && (
               <ResultEditor key={game.id + JSON.stringify(game.teams)} />
             )}
+          <Squads />
         </>
       )}
     </ScrollView>

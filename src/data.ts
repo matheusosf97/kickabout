@@ -24,7 +24,7 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { distanceBetween, geohashForLocation, geohashQueryBounds } from 'geofire-common';
 import { deleteUser, User } from 'firebase/auth';
 import { db, storage } from './firebase';
-import type { Contrib, Expense, FavTeam, Game, Group, JoinRequest, Member, Message, Position, PublicGroup, Rsvp, PayStatus } from './types';
+import type { Contrib, Expense, FavTeam, Game, Group, JoinRequest, Member, Message, Position, PublicGroup, Rsvp, PayStatus, Squad } from './types';
 import type { Ratings } from './skill';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -280,6 +280,56 @@ export function updateGame(gid: string, gameId: string, data: Partial<Game>) {
   if (data.teams) out.teams = data.teams.map((players) => ({ players }));
   return updateDoc(doc(db, 'groups', gid, 'games', gameId), out);
 }
+/** Jogos (com times) de todos os meus grupos e os nomes dos membros, para "Com quem mais joguei". */
+export async function myPlayHistory(groupIds: string[]) {
+  const names: Record<string, string> = {};
+  const games: Game[] = [];
+  await Promise.all(
+    groupIds.map(async (gid) => {
+      const [gs, ms] = await Promise.all([
+        getDocs(query(collection(db, 'groups', gid, 'games'), orderBy('when', 'desc'), limit(200))).catch(() => null),
+        getDocs(collection(db, 'groups', gid, 'members')).catch(() => null),
+      ]);
+      ms?.docs.forEach((d) => (names[d.id] = (d.data() as Member).name));
+      gs?.docs.forEach((d) => games.push(fromStoredGame(d.id, d.data())));
+    }),
+  );
+  return { games, names };
+}
+
+// ---------- panelinhas ----------
+export function useSquads(gid: string) {
+  const [list, setList] = useState<Squad[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, 'groups', gid, 'squads'), orderBy('at')),
+        (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Squad, 'id'>) }))),
+        () => setList([]),
+      ),
+    [gid],
+  );
+  return list;
+}
+export const createSquad = (gid: string, me: string, name: string, members: string[]) =>
+  addDoc(collection(db, 'groups', gid, 'squads'), { name: name.trim().slice(0, 30), members: [...new Set([me, ...members])].slice(0, 11), createdBy: me, at: Date.now() });
+export const updateSquad = (gid: string, sid: string, data: { name: string; members: string[] }) =>
+  updateDoc(doc(db, 'groups', gid, 'squads', sid), { name: data.name.trim().slice(0, 30), members: data.members.slice(0, 11) });
+export const leaveSquad = (gid: string, sid: string, me: string) => updateDoc(doc(db, 'groups', gid, 'squads', sid), { members: arrayRemove(me) });
+export const deleteSquad = (gid: string, sid: string) => deleteDoc(doc(db, 'groups', gid, 'squads', sid));
+
+/** Grava o sorteio (organizador ou, se o grupo deixar, quem confirmou presença). */
+export const saveDraw = (gid: string, gameId: string, by: string, teams: string[][], bench: string[]) =>
+  updateDoc(doc(db, 'groups', gid, 'games', gameId), {
+    teams: teams.map((players) => ({ players })),
+    teamCount: teams.length,
+    scores: teams.map(() => 0),
+    resultAt: null,
+    bench,
+    drawnBy: by,
+    drawnAt: Date.now(),
+  });
+
 export const deleteGame = (gid: string, gameId: string) => deleteDoc(doc(db, 'groups', gid, 'games', gameId));
 
 export async function setGoing(gid: string, gameId: string, uid: string, going: boolean, current?: Rsvp) {

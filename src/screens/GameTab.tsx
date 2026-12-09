@@ -25,7 +25,8 @@ export function GameTab() {
 
   const cur = game ? g.group.currency : '';
   const going = Object.values(rsvps).filter((r) => r.going).sort((a, b) => a.at - b.at);
-  const cap = game?.spots ?? 14;
+  const unlimited = game?.spots === 0; // 0 = sem limite de vagas
+  const cap = unlimited ? Infinity : (game?.spots ?? 14);
   const inList = going.slice(0, cap);
   const wait = going.slice(cap);
   const mine = rsvps[g.me];
@@ -107,7 +108,7 @@ export function GameTab() {
         </Card>
       ) : (
         <>
-          <Pitch players={inList} spots={cap} free={free} />
+          <Pitch players={inList} spots={unlimited ? Math.max(inList.length, (game.format ?? 7) * 2) : cap} free={free} />
           <Row style={{ marginVertical: 14, flexWrap: 'nowrap', gap: 14 }}>
             <View style={{ backgroundColor: brand.orange, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800', lineHeight: 38 }}>{new Date(game.when).getDate()}</Text>
@@ -119,7 +120,7 @@ export function GameTab() {
               </Text>
               <VenueTime when={game.when} tz={g.group.timeZone} />
               <P muted>
-                {free ? t('free') : money(game.price, cur, locale)} · {t('confirmed')} {inList.length}/{cap}
+                {free ? t('free') : money(game.price, cur, locale)} · {t('confirmed')} {unlimited ? `${inList.length} · ${t('noLimit')}` : `${inList.length}/${cap}`}
                 {free ? '' : ` · ${t('paidCount')} ${going.filter((r) => r.status === 'paid').length}`}
                 {wait.length ? ` · ${t('waitlist')} ${wait.length}` : ''}
               </P>
@@ -234,6 +235,7 @@ function NewGame() {
   const [price, setPrice] = useState(String(g.group.price || ''));
   const [isFree, setIsFree] = useState(!(g.group.price > 0));
   const [spots, setSpots] = useState(String(g.group.spots || 14));
+  const [noLimit, setNoLimit] = useState(false);
   const [format, setFormat] = useState(g.group.format ?? 7);
   const [place, setPlace] = useState('');
   const [notes, setNotes] = useState('');
@@ -247,7 +249,7 @@ function NewGame() {
         when: when.getTime(),
         createdBy: g.me,
         price: isFree ? 0 : Number(price.replace(',', '.')) || 0,
-        spots: Math.max(2, Number(spots) || 14),
+        spots: noLimit ? 0 : Math.max(2, Number(spots) || 14),
         format,
         place: place.trim(),
         notes: notes.trim(),
@@ -318,6 +320,13 @@ function NewGame() {
         <P>{t('freeGame')}</P>
         <Switch value={isFree} onValueChange={setIsFree} trackColor={{ true: brand.green }} />
       </Row>
+      <Row style={{ justifyContent: 'space-between', marginTop: 8, flexWrap: 'nowrap' }}>
+        <View style={{ flex: 1 }}>
+          <P>{t('noLimitLabel')}</P>
+          <P muted>{t('noLimitHint')}</P>
+        </View>
+        <Switch value={noLimit} onValueChange={setNoLimit} trackColor={{ true: brand.green }} />
+      </Row>
       <FormatPicker value={format} onChange={(n) => { setFormat(n); setSpots(String(n * 2)); }} />
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 120 }}>
@@ -330,7 +339,13 @@ function NewGame() {
           )}
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>
-          <Field label={t('spots')} value={spots} onChangeText={setSpots} keyboardType="number-pad" />
+          {noLimit ? (
+            <View style={{ marginTop: 10, minHeight: 46, justifyContent: 'flex-end' }}>
+              <P muted>{t('noLimit')}</P>
+            </View>
+          ) : (
+            <Field label={t('spots')} value={spots} onChangeText={setSpots} keyboardType="number-pad" />
+          )}
         </View>
       </Row>
       <Field label={t('placeOptional')} value={place} onChangeText={setPlace} placeholder={g.group.location} />

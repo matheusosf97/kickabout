@@ -39,3 +39,8 @@ test('sameTeams and chunk', () => {
   assert.ok(!sameTeams([{ players: ['a'] }], [{ players: ['b'] }]));
   assert.deepStrictEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });
+
+test('no waiting list when the game has no spot limit', () => {
+  const after = [1, 2, 3, 4].map((i) => ({ uid: 'u' + i, at: i }));
+  assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 0 }, after, Infinity), null);
+});

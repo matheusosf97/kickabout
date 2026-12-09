@@ -101,8 +101,16 @@ service cloud.firestore {
       match /games/{gameId} {
         allow read: if isMember(gid);
         allow create, delete: if isAdmin(gid);
-        // resultado: organizadores, ou quem confirmou presença no jogo se o grupo deixar (padrão: deixa)
+        // sorteio na hora e resultado: organizadores, ou quem confirmou presença no jogo se o grupo deixar (padrão: deixa)
         allow update: if isAdmin(gid) || (isMember(gid)
+          && grp(gid).get('playersCanScore', true) == true
+          && changed().hasOnly(['teams', 'teamCount', 'scores', 'resultAt', 'bench', 'drawnBy', 'drawnAt'])
+          && request.resource.data.drawnBy == me()
+          && request.resource.data.teams is list && request.resource.data.teams.size() >= 2 && request.resource.data.teams.size() <= 6
+          && request.resource.data.resultAt == null
+          && resource.data.get('resultAt', null) == null
+          && get(/databases/$(database)/documents/groups/$(gid)/games/$(gameId)/rsvps/$(me())).data.going == true)
+          || (isMember(gid)
           && grp(gid).get('playersCanScore', true) == true
           && changed().hasOnly(['scores', 'stats', 'mvp', 'resultAt', 'resultBy'])
           && request.resource.data.resultBy == me()
@@ -124,6 +132,24 @@ service cloud.firestore {
                 && changed().hasAll(['receiptAt']))));
           allow delete: if isAdmin(gid);
         }
+      }
+
+      // panelinhas: amigos que querem cair no mesmo time
+      match /squads/{sid} {
+        allow read: if isMember(gid);
+        allow create: if isMember(gid) && request.resource.data.createdBy == me()
+          && request.resource.data.keys().hasOnly(['name', 'members', 'createdBy', 'at'])
+          && request.resource.data.members is list && me() in request.resource.data.members
+          && request.resource.data.members.size() <= 11
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30;
+        allow update: if isMember(gid) && (
+          ((resource.data.createdBy == me() || isAdmin(gid))
+            && changed().hasOnly(['name', 'members'])
+            && request.resource.data.members is list && request.resource.data.members.size() <= 11
+            && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30)
+          || (changed().hasOnly(['members'])
+            && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())));
+        allow delete: if isMember(gid) && (resource.data.createdBy == me() || isAdmin(gid));
       }
 
       // denúncias de mensagens: qualquer membro cria, só organizadores leem e apagam

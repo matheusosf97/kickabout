@@ -10,6 +10,7 @@ import { Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '..
 import { LanguagePicker } from './LanguagePicker';
 import { PlayerFields } from './PlayerFields';
 import { TeamPicker } from './TeamPicker';
+import { Partners } from './Partners';
 
 /** Tudo o que é da pessoa (vale para todos os grupos): perfil, idioma, avisos, bloqueios e a conta. */
 export function AccountScreen({ user, onBack }: { user: User; onBack: () => void }) {
@@ -62,6 +63,8 @@ export function AccountScreen({ user, onBack }: { user: User; onBack: () => void
           </View>
           <PlayerFields pos={val('pos')} selfLevel={val('selfLevel')} onChange={save} />
         </Card>
+
+        {!!groups && <Partners uid={user.uid} groupIds={groups.map((x) => x.id)} />}
 
         <Card>
           <LanguagePicker />
