@@ -71,10 +71,14 @@ export function AuthScreen() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <View style={{ backgroundColor: brand.green, paddingTop: 80, paddingBottom: 36, paddingHorizontal: 24 }}>
-          <Image source={require('../../assets/logo.png')} style={{ width: 72, height: 72, marginBottom: 6, borderRadius: 16, borderWidth: 2, borderColor: '#ffffff66' }} accessibilityIgnoresInvertColors />
-          <H1 color="#fff">{t('appName')}</H1>
-          <P style={{ color: '#ffffffd0' }}>{t('tagline')}</P>
+        <View style={{ alignItems: 'center', paddingTop: 72, paddingBottom: 8, paddingHorizontal: 24 }}>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={{ width: 96, height: 96, borderRadius: 22, marginBottom: 14, boxShadow: '0 8px 22px rgba(16, 60, 32, 0.28)' }}
+            accessibilityIgnoresInvertColors
+          />
+          <H1>{t('appName')}</H1>
+          <P muted style={{ textAlign: 'center' }}>{t('tagline')}</P>
         </View>
         <View style={{ padding: 20, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           <Card>

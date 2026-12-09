@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1C7A3C"
+      "backgroundColor": "#F4F6F1"
     },
     "ios": {
       "supportsTablet": false,
@@ -18,6 +18,16 @@
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Used to attach your payment receipt.",
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "splash": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#F4F6F1",
+        "dark": {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0C140F"
+        }
       }
     },
     "android": {
