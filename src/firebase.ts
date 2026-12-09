@@ -5,14 +5,15 @@ import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-// Preencha no arquivo .env (veja .env.example e o README).
+// Config pública do Firebase Web (não é segredo: vai dentro do app; quem protege os dados são as regras).
+// O .env (ou o eas.json) pode trocar, por exemplo para apontar para os emuladores.
 const config = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyBg5HnwyYS6wrlt4v_RY3DVVXnIZd1vt3M',
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'kickabout-88662.firebaseapp.com',
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'kickabout-88662',
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'kickabout-88662.firebasestorage.app',
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '290293708301',
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:290293708301:web:ff4a8044a9fd7c5edc4744',
 };
 
 export const PRIVACY_URL =
