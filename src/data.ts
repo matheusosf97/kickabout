@@ -346,5 +346,12 @@ export const reviewContrib = (gid: string, eid: string, uid: string, status: Pay
 export const deleteExpense = (gid: string, eid: string) => deleteDoc(doc(db, 'groups', gid, 'expenses', eid));
 
 // resultado lançado: marca a hora para o ajuste automático de nível contar este jogo
-export const saveResult = (gid: string, gameId: string, data: Pick<Game, 'scores' | 'stats' | 'mvp'>) =>
-  updateGame(gid, gameId, { ...data, resultAt: Date.now() });
+// stats/mvp são opcionais: sem eles, só o placar muda. mvp null apaga o craque.
+export const saveResult = (gid: string, gameId: string, by: string, data: { scores: number[]; stats?: Game['stats']; mvp?: string | null }) =>
+  updateDoc(doc(db, 'groups', gid, 'games', gameId), {
+    scores: data.scores,
+    ...(data.stats ? { stats: data.stats } : {}),
+    ...(data.mvp !== undefined ? { mvp: data.mvp ?? deleteField() } : {}),
+    resultAt: Date.now(),
+    resultBy: by,
+  });

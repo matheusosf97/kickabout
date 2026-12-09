@@ -160,6 +160,17 @@ export function GroupTab() {
             </View>
           </Row>
           <Btn title={t('save')} onPress={saveGroup} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+          <Row style={{ justifyContent: 'space-between', marginTop: 18, flexWrap: 'nowrap' }}>
+            <View style={{ flex: 1 }}>
+              <P>{t('playersCanScore')}</P>
+              <P muted>{t('playersCanScoreHint')}</P>
+            </View>
+            <Switch
+              value={g.group.playersCanScore !== false}
+              onValueChange={(v) => run(() => updateGroup(g.gid, { playersCanScore: v }))}
+              trackColor={{ true: brand.green }}
+            />
+          </Row>
         </Card>
       )}
 

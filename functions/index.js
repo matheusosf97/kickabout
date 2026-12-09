@@ -93,8 +93,9 @@ exports.onGameUpdated = onDocumentUpdated('groups/{gid}/games/{gameId}', async (
   if (after.teams && after.teams.length && !sameTeams(before.teams, after.teams)) {
     const users = await getUsers(players);
     await send(users, (u) => ({ title: group.name, body: text('teamsOut', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), data);
-  } else if (after.stats && !before.stats) {
-    const users = await getUsers(players);
+  } else if ((after.resultAt && !before.resultAt) || (after.stats && !before.stats && !after.resultAt)) {
+    // primeiro resultado lançado: avisa quem jogou, menos quem lançou
+    const users = await getUsers(players.filter((u) => u !== after.resultBy));
     await send(users, (u) => ({ title: group.name, body: text('resultIn', u.lang, { date: formatDate(after.when, u.lang, u.timeZone || group.timeZone) }) }), {
       ...data,
       tab: 'ranking',

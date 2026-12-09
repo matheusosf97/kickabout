@@ -17,6 +17,7 @@ export interface Group {
   members: string[];
   code: string;
   timeZone?: string;
+  playersCanScore?: boolean; // quem jogou pode lançar o resultado (padrão: sim)
 }
 
 export interface Member {
@@ -52,6 +53,7 @@ export interface Game {
   stats?: Record<string, PlayerStat>;
   mvp?: string;
   resultAt?: number | null; // quando o resultado foi lançado
+  resultBy?: string; // quem lançou
 }
 
 export interface Rsvp {

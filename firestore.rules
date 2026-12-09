@@ -76,7 +76,15 @@ service cloud.firestore {
 
       match /games/{gameId} {
         allow read: if isMember(gid);
-        allow write: if isAdmin(gid);
+        allow create, delete: if isAdmin(gid);
+        // resultado: organizadores, ou quem confirmou presença no jogo se o grupo deixar (padrão: deixa)
+        allow update: if isAdmin(gid) || (isMember(gid)
+          && grp(gid).get('playersCanScore', true) == true
+          && changed().hasOnly(['scores', 'stats', 'mvp', 'resultAt', 'resultBy'])
+          && request.resource.data.resultBy == me()
+          && resource.data.teams is list && resource.data.teams.size() >= 2
+          && request.resource.data.scores is list && request.resource.data.scores.size() == resource.data.teams.size()
+          && get(/databases/$(database)/documents/groups/$(gid)/games/$(gameId)/rsvps/$(me())).data.going == true);
 
         match /rsvps/{uid} {
           allow read: if isMember(gid);
