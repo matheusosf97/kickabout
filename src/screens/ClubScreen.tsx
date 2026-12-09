@@ -48,12 +48,12 @@ export function ClubScreen({ user, cid, onBack, onChallenge }: { user: User; cid
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <View style={{ backgroundColor: '#14213D', paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('myGroups')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('myGroups')}</Text>
         </Pressable>
-        <H1 color="#fff">🛡️ {club.name}</H1>
-        <P style={{ color: '#ffffffc0' }}>
+        <H1>🛡️ {club.name}</H1>
+        <P muted>
           {[club.city, t('formatLabel', { n: club.format }), recordText(club.record, t)].filter(Boolean).join(' · ')}
         </P>
       </View>

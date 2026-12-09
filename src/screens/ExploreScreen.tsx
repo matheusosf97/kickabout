@@ -64,12 +64,12 @@ export function ExploreScreen({ user, onBack, onOpen }: { user: User; onBack: ()
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }}>
-      <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('myGroups')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('myGroups')}</Text>
         </Pressable>
-        <H1 color="#fff">{t('exploreTitle')}</H1>
-        <P style={{ color: '#ffffffc0' }}>{t('exploreHint')}</P>
+        <H1>{t('exploreTitle')}</H1>
+        <P muted>{t('exploreHint')}</P>
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         {(state === 'ask' || state === 'locating') && (
@@ -193,12 +193,12 @@ function GroupPreview({ user, g, onBack, onOpen }: { user: User; g: PublicGroup;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('exploreTitle')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('exploreTitle')}</Text>
         </Pressable>
-        <H1 color="#fff">{g.name}</H1>
-        {!!g.location && <P style={{ color: '#ffffffc0' }}>📍 {g.location}</P>}
+        <H1>{g.name}</H1>
+        {!!g.location && <P muted>📍 {g.location}</P>}
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         <Card>

@@ -6,7 +6,7 @@ import type { User } from 'firebase/auth';
 import { recentClubs, searchClubsNearby, sendChallenge, useMyClubs } from '../clubs';
 import { useI18n } from '../i18n';
 import type { PublicClub } from '../types';
-import { Avatar, Btn, Card, Chip, Field, H1, P, Row, Segmented, useColors, useToast } from '../ui';
+import { Avatar, Btn, Card, Chip, Field, H1, P, Row, Segmented, useColors, useToast, brand } from '../ui';
 import { recordText } from './ClubScreen';
 import { WhenPicker } from './WhenPicker';
 
@@ -65,12 +65,12 @@ export function ExploreClubs({ user, fromCid, onBack }: { user: User; fromCid?: 
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }}>
-      <View style={{ backgroundColor: NAVY, paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('back')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('back')}</Text>
         </Pressable>
-        <H1 color="#fff">{t('clubsNearTitle')}</H1>
-        <P style={{ color: '#ffffffc0' }}>{t('clubsNearHint')}</P>
+        <H1>{t('clubsNearTitle')}</H1>
+        <P muted>{t('clubsNearHint')}</P>
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         {(state === 'ask' || state === 'locating') && (
@@ -159,12 +159,12 @@ function ChallengeForm({ user, target, fromCid, onBack, onSent }: { user: User; 
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <View style={{ backgroundColor: NAVY, paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('clubsNearTitle')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('clubsNearTitle')}</Text>
         </Pressable>
-        <H1 color="#fff">🛡️ {target.name}</H1>
-        <P style={{ color: '#ffffffc0' }}>{[target.city, t('formatLabel', { n: target.format }), recordText(target.record, t)].filter(Boolean).join(' · ')}</P>
+        <H1>🛡️ {target.name}</H1>
+        <P muted>{[target.city, t('formatLabel', { n: target.format }), recordText(target.record, t)].filter(Boolean).join(' · ')}</P>
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         {!!target.about && (

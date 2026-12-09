@@ -111,7 +111,7 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; translateChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string>; appAdmin?: boolean }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; translateChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string>; appAdmin?: boolean; pro?: ProStatus; ownedGroups?: number }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
@@ -519,3 +519,24 @@ export function useAppStats() {
   return { stats, days };
 }
 export const requestStats = (uid: string) => addDoc(collection(db, 'adminStats', 'summary', 'requests'), { by: uid, at: Date.now() });
+
+/** Kickabout Pro (assinatura do organizador). Só o servidor grava. */
+export interface ProStatus {
+  active: boolean;
+  until?: number;
+  source?: 'admin' | 'store';
+  since?: number;
+}
+export const proActive = (p?: ProStatus | null) => !!p?.active && (!p.until || p.until > Date.now());
+
+/** Presenças de vários jogos de uma vez (relatório e cobrança). */
+export async function loadRsvps(gid: string, gameIds: string[]): Promise<Record<string, Rsvp[]>> {
+  const out: Record<string, Rsvp[]> = {};
+  await Promise.all(
+    gameIds.map(async (id) => {
+      const s = await getDocs(collection(db, 'groups', gid, 'games', id, 'rsvps'));
+      out[id] = s.docs.map((d) => ({ uid: d.id, ...(d.data() as Omit<Rsvp, 'uid'>) }));
+    }),
+  );
+  return out;
+}

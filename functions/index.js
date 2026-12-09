@@ -107,9 +107,35 @@ async function syncPublic(gid, group) {
   else await ref.delete().catch(() => {});
 }
 
+// Kickabout Pro: o status fica em users/{uid}.pro (só o servidor escreve) e é copiado para os grupos que a pessoa organiza
+// (groups/{gid}.pro), para os recursos Pro valerem para todo mundo do grupo. ownedGroups limita o plano grátis a 1 grupo.
+const proActive = (u) => !!(u && u.pro && u.pro.active && (!u.pro.until || u.pro.until > Date.now()));
+async function ownerSync(uid) {
+  if (!uid) return;
+  const user = (await db.doc(`users/${uid}`).get()).data() || {};
+  const owned = await db.collection('groups').where('ownerId', '==', uid).get();
+  const pro = proActive(user);
+  const batch = db.batch();
+  batch.set(db.doc(`users/${uid}`), { ownedGroups: owned.size }, { merge: true });
+  owned.forEach((g) => {
+    if (!!g.data().pro !== pro) batch.update(g.ref, { pro });
+  });
+  await batch.commit();
+}
+async function setPro(uid, pro) {
+  await db.doc(`users/${uid}`).set({ pro }, { merge: true });
+  await ownerSync(uid);
+}
+
 exports.onGroupWritten = onDocumentWritten('groups/{gid}', async (event) => {
   const before = event.data.before.exists ? event.data.before.data() : null;
   const after = event.data.after.exists ? event.data.after.data() : null;
+  const owners = new Set();
+  if ((before && before.ownerId) !== (after && after.ownerId)) {
+    if (before) owners.add(before.ownerId);
+    if (after) owners.add(after.ownerId);
+  }
+  for (const uid of owners) await ownerSync(uid).catch((e) => logger.warn('ownerSync', e));
   if (!after && !(before && before.visibility === 'public')) return;
   if (after && after.visibility !== 'public' && !(before && before.visibility === 'public')) return;
   await syncPublic(event.params.gid, after);
@@ -444,7 +470,8 @@ exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', as
   const name = (member.exists && member.data().name) || m.name || '';
   const others = await getUsers((group.members || []).filter((u) => u !== m.uid));
   const original = String(m.text || '');
-  const targets = [...new Set(others.filter((u) => u.translateChat).map((u) => lang(u.lang)))];
+  // tradução do chat é recurso Pro: só nos grupos cujo organizador assina
+  const targets = group.pro ? [...new Set(others.filter((u) => u.translateChat).map((u) => lang(u.lang)))] : [];
   const { tr, src } = await translateMessage(original, targets);
   if (Object.keys(tr).length || src) await event.data.ref.update({ tr, ...(src ? { lang: src } : {}) }).catch(() => {});
   const users = others.filter((u) => u.notifyChat !== false);
@@ -610,10 +637,18 @@ async function computeStats() {
   summary.upcoming = await count(db.collectionGroup('games').where('when', '>=', now));
   summary.clubs = await count(db.collection('clubs'));
   summary.challenges = await count(db.collection('challenges'));
+  summary.pro = await count(db.collection('users').where('pro.active', '==', true));
+  summary.proGroups = await count(db.collection('groups').where('pro', '==', true));
   await db.doc('adminStats/summary').set(summary);
   await db.doc(`adminStats/summary/days/${summary.day}`).set({ day: summary.day, today: summary.today, total: summary.total, groups: summary.groups });
   // marca quem vê o painel (as regras não deixam ninguém marcar a si mesmo)
-  for (const uid of ADMIN_UIDS) await db.doc(`users/${uid}`).set({ appAdmin: true }, { merge: true });
+  for (const uid of ADMIN_UIDS) {
+    await db.doc(`users/${uid}`).set({ appAdmin: true }, { merge: true });
+    // os donos do app têm Pro liberado (para testar)
+    const u = (await db.doc(`users/${uid}`).get()).data() || {};
+    if (!proActive(u)) await setPro(uid, { active: true, source: 'admin', since: now });
+    else await ownerSync(uid);
+  }
   return summary;
 }
 
@@ -626,6 +661,45 @@ exports.onStatsRequest = onDocumentCreated('adminStats/summary/requests/{id}', a
   const by = event.data && event.data.data().by;
   if (ADMIN_UIDS.includes(by)) await computeStats();
   await event.data.ref.delete().catch(() => {});
+});
+
+// 5c) Pro: cobrança automática. Quem estava na lista e não pagou recebe lembrete 1, 2 e 3 dias depois do jogo.
+exports.paymentDunning = onSchedule({ schedule: 'every 60 minutes', timeZone: 'UTC' }, async () => {
+  const now = Date.now();
+  const DAY = 864e5;
+  const q = await db
+    .collectionGroup('games')
+    .where('when', '>=', now - 3.5 * DAY)
+    .where('when', '<=', now - DAY)
+    .get();
+  for (const g of q.docs) {
+    const game = g.data();
+    const n = game.dunning || 0;
+    if (!(game.price > 0) || n >= 3 || now < game.when + (n + 1) * DAY) continue;
+    const gid = g.ref.parent.parent.id;
+    const group = await getGroup(gid);
+    if (!group || !group.pro) continue;
+    const going = (await g.ref.collection('rsvps').where('going', '==', true).get()).docs
+      .map((d) => ({ uid: d.id, ...d.data() }))
+      .sort((a, b) => a.at - b.at)
+      .slice(0, game.spots === 0 ? Infinity : game.spots || 14);
+    const amount = game.split ? shareOf(game.price, going.length) : game.price;
+    const unpaid = going.filter((r) => r.status === 'pending' || r.status === 'rejected').map((r) => r.uid);
+    await g.ref.update({ dunning: n + 1, dunningAt: now });
+    if (!unpaid.length) continue;
+    const users = await getUsers(unpaid);
+    await send(
+      users,
+      (u) => ({
+        title: group.name,
+        body: text('owe', u.lang, {
+          amount: formatMoney(amount, group.currency, u.lang),
+          date: formatDate(game.when, u.lang, u.timeZone || group.timeZone),
+        }),
+      }),
+      { gid, gameId: g.id, tab: 'game' },
+    );
+  }
 });
 
 // 6) Conta excluída -> apaga comprovantes, mensagens do chat, presenças e o perfil da pessoa.

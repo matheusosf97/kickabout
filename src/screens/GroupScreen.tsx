@@ -93,15 +93,15 @@ export function GroupScreen({ gid, user, onExit, initialTab }: { gid: string; us
   return (
     <GroupCtx.Provider value={value}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 8, paddingBottom: 14, paddingHorizontal: 16 }}>
+        <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 8, paddingBottom: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.line }}>
           <Pressable onPress={onExit} hitSlop={12} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
-            <Text style={{ color: '#ffffffd0', fontWeight: '600' }}>‹ {t('myGroups')}</Text>
+            <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('myGroups')}</Text>
           </Pressable>
-          <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1}>
+          <Text style={{ color: c.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1}>
             {group!.name}
           </Text>
           {!!group!.location && (
-            <Text style={{ color: '#ffffffd0' }} numberOfLines={1}>
+            <Text style={{ color: c.mut }} numberOfLines={1}>
               📍 {group!.location}
             </Text>
           )}

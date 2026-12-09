@@ -70,7 +70,8 @@
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "owner": "matheusosf",
     "extra": {

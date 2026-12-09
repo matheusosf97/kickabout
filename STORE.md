@@ -83,6 +83,20 @@ A configuração do Firebase vai para os builds pelo `eas.json` (perfil `base`),
      > Kickabout organises casual football games for private groups. The demo account is the organiser of "Thursday Kickabout", which has players, a scheduled game, payment receipts to approve, drawn teams, a ranking, a group kitty and a group chat. Groups are private and joined with an invite code (demo codes: DEMO01, DEMO02). The app does not process payments: players pay the organiser outside the app and upload a receipt image for the organiser to confirm. User-generated content: hold any chat message to Report it, Block the sender or Delete it; reports notify the group organisers and are reviewed by us within 24 hours (see Terms of Use). Account deletion: My groups → Delete my account.
 7. Clique em **Enviar para revisão**. A revisão costuma levar de 1 a 3 dias.
 
+## C2. Kickabout Pro (assinatura): ligar a cobrança
+
+O app já tem a tela "Seja Pro", os recursos Pro e o controle no servidor (`users/{uid}.pro`, copiado para os grupos). Falta só ligar a cobrança das lojas:
+
+1. **App Store Connect → seu app → Assinaturas:** crie o grupo **Kickabout Pro** com dois produtos:
+   - `kickabout_pro_monthly`: mensal, R$ 9,90 / A$ 4,99 / US$ 2,99
+   - `kickabout_pro_yearly`: anual, R$ 99 / A$ 49 / US$ 29,99
+   Preencha nome e descrição ("Cobrança automática, relatórios, grupos ilimitados e tradução do chat") e aceite o contrato de **Apps pagos** (Negócios → Contratos), com dados bancários e fiscais.
+2. **Google Play Console → Monetizar → Assinaturas:** os mesmos dois IDs e preços.
+3. **RevenueCat** (grátis até US$ 2,5 mil por mês de receita): crie a conta, ligue os dois apps, crie o entitlement **pro** com os dois produtos e um webhook para o Firebase. Me passe só as **chaves públicas do SDK** (começam com `appl_` e `goog_`); a chave do webhook vai pelo formulário seguro, nunca pelo chat.
+4. Com isso, eu ligo o botão "Assinar" e o webhook que ativa o Pro na conta.
+
+> Revisão da Apple: a tela de assinatura já mostra preço, período, renovação automática e links para Termos e Privacidade (exigência da diretriz 3.1.2). Nos termos de uso há a seção "Kickabout Pro".
+
 ## D. Google Play
 
 **Conta:** Google Play Console, US$ 25 uma vez, em <https://play.google.com/console/signup>. Contas **pessoais** novas precisam fazer um **teste fechado com pelo menos 12 testadores por 14 dias** antes de liberar a produção. A galera da pelada resolve isso.

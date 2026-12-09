@@ -18,8 +18,9 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if signedIn() && me() == uid;
       // appAdmin (quem vê o painel do app) só o servidor marca
-      allow create: if signedIn() && me() == uid && !('appAdmin' in request.resource.data);
-      allow update: if signedIn() && me() == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appAdmin']);
+      // appAdmin (painel), pro (assinatura) e ownedGroups (contador) só o servidor escreve
+      allow create: if signedIn() && me() == uid && !request.resource.data.keys().hasAny(['appAdmin', 'pro', 'ownedGroups']);
+      allow update: if signedIn() && me() == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appAdmin', 'pro', 'ownedGroups']);
     }
 
     // painel do app: números agregados, só para quem o servidor marcou
@@ -153,18 +154,36 @@ service cloud.firestore {
       }
     }
 
+    function myUser() {
+      return get(/databases/$(database)/documents/users/$(me())).data;
+    }
+    function iAmPro() {
+      return exists(/databases/$(database)/documents/users/$(me()))
+        && myUser().get('pro', {}).get('active', false) == true
+        && myUser().get('pro', {}).get('until', 9999999999999) > request.time.toMillis();
+    }
+    function canOwnAnotherGroup() {
+      return !exists(/databases/$(database)/documents/users/$(me()))
+        || myUser().get('ownedGroups', 0) < 1
+        || iAmPro();
+    }
+
     match /groups/{gid} {
       allow read: if signedIn() && me() in resource.data.members;
 
+      // plano grátis: organiza 1 grupo; Pro: sem limite. O campo pro do grupo é do servidor.
       allow create: if signedIn()
         && request.resource.data.ownerId == me()
         && request.resource.data.admins == [me()]
         && request.resource.data.members == [me()]
-        && request.resource.data.code is string;
+        && request.resource.data.code is string
+        && !('pro' in request.resource.data)
+        && canOwnAnotherGroup();
 
       allow update: if signedIn() && (
         // organizador editando o grupo (não pode trocar dono nem código, nem remover o dono)
         (me() in resource.data.admins
+          && request.resource.data.get('pro', false) == resource.data.get('pro', false)
           && request.resource.data.ownerId == resource.data.ownerId
           && request.resource.data.code == resource.data.code
           && resource.data.ownerId in request.resource.data.admins

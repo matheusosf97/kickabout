@@ -6,6 +6,7 @@ export type PayStatus = 'pending' | 'review' | 'paid' | 'rejected';
 export interface Group {
   id: string;
   name: string;
+  pro?: boolean; // dono do grupo é Pro (o servidor mantém)
   location: string;
   payInfo: string; // chave Pix, PayID, dados bancários...
   currency: string; // AUD, BRL, EUR...

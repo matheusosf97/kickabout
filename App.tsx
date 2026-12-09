@@ -5,12 +5,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth, firebaseConfigured } from './src/firebase';
 import { I18nProvider, useI18n } from './src/i18n';
-import { brand, Card, P, ToastProvider } from './src/ui';
+import { brand, Card, P, ToastProvider, useColors } from './src/ui';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { GroupsScreen } from './src/screens/GroupsScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { AdminStats } from './src/screens/AdminStats';
+import { ProScreen } from './src/screens/ProScreen';
+import { ProProvider, type ProReason } from './src/pro';
 import { markSeen } from './src/data';
 import { ExploreScreen } from './src/screens/ExploreScreen';
 import { ClubScreen } from './src/screens/ClubScreen';
@@ -21,6 +23,7 @@ import { db } from './src/firebase';
 
 function Root() {
   const { t, lang } = useI18n();
+  const colors = useColors();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [gid, setGid] = useState<string | null>(null);
   const [tab, setTab] = useState<string | undefined>(undefined);
@@ -91,8 +94,8 @@ function Root() {
     );
   if (user === undefined)
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: brand.green }}>
-        <ActivityIndicator color="#fff" size="large" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator color={brand.green} size="large" />
       </View>
     );
   if (!user) return <AuthScreen />;
@@ -124,13 +127,32 @@ function Root() {
   );
 }
 
+// "Seja Pro" abre por cima de qualquer tela e, ao voltar, a pessoa continua onde estava.
+function ProGate({ children }: { children: React.ReactNode }) {
+  const [reason, setReason] = useState<ProReason | null>(null);
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid ?? null)), []);
+  return (
+    <ProProvider open={(r) => setReason(r ?? 'general')}>
+      {children}
+      {reason && uid && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <ProScreen uid={uid} reason={reason} onBack={() => setReason(null)} />
+        </View>
+      )}
+    </ProProvider>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <I18nProvider>
         <ToastProvider>
-          <StatusBar style="light" />
-          <Root />
+          <StatusBar style="auto" />
+          <ProGate>
+            <Root />
+          </ProGate>
         </ToastProvider>
       </I18nProvider>
     </SafeAreaProvider>

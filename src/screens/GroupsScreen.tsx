@@ -1,9 +1,10 @@
 import { getLocales } from 'expo-localization';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
-import { createGroup, joinGroup, useMyGroups } from '../data';
+import { createGroup, joinGroup, proActive, useMyGroups, useMyPrefs } from '../data';
+import { useOpenPro } from '../pro';
 import { joinClub } from '../clubs';
 import { ClubsSection } from './ClubsSection';
 import { useI18n } from '../i18n';
@@ -15,7 +16,7 @@ const REGION_CURRENCY: Record<string, string> = {
   BR: 'BRL', AU: 'AUD', US: 'USD', GB: 'GBP', IE: 'EUR', PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR',
   AR: 'ARS', MX: 'MXN', CL: 'CLP', CO: 'COP', PE: 'PEN', UY: 'UYU', PY: 'PYG', BO: 'BOB', CA: 'CAD', NZ: 'NZD', JP: 'JPY', CH: 'CHF', ZA: 'ZAR',
 };
-function defaultCurrency() {
+export function defaultCurrency() {
   const l = getLocales()[0];
   return l?.currencyCode || REGION_CURRENCY[(l?.regionCode || '').toUpperCase()] || 'USD';
 }
@@ -40,6 +41,11 @@ export function GroupsScreen({
   const toast = useToast();
   const ins = useSafeAreaInsets();
   const groups = useMyGroups(user.uid);
+  const prefs = useMyPrefs(user.uid);
+  const openPro = useOpenPro();
+  // plano grátis: organiza 1 grupo (participar de outros é sempre livre)
+  const ownsOne = (groups ?? []).some((g) => g.ownerId === user.uid) || (prefs.ownedGroups ?? 0) >= 1;
+  const startCreate = () => (ownsOne && !proActive(prefs.pro) ? openPro('groups') : setMode('create'));
   const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
   const [code, setCode] = useState('');
   const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: defaultCurrency(), price: '', spots: '14', format: 7 });
@@ -88,15 +94,20 @@ export function GroupsScreen({
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 20, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-          <P style={{ color: '#ffffffc0' }}>⚽ {t('appName')}</P>
+          <Row style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <Image source={require('../../assets/logo.png')} style={{ width: 30, height: 30, borderRadius: 8 }} accessibilityIgnoresInvertColors />
+            <Text style={{ color: c.ink, fontWeight: '800', fontSize: 17 }}>{t('appName')}</Text>
+          </Row>
           <Pressable accessibilityRole="button" accessibilityLabel={t('myAccount')} onPress={onAccount} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{t('myAccount')}</Text>
-            <Avatar name={myName} size={32} light />
+            <Text style={{ color: brand.green, fontWeight: '700' }}>{t('myAccount')}</Text>
+            <Avatar name={myName} size={32} />
           </Pressable>
         </Row>
-        <H1 color="#fff">{t('myGroups')}</H1>
+        <View style={{ marginTop: 14 }}>
+          <H1>{t('myGroups')}</H1>
+        </View>
       </View>
       <View style={{ padding: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         {groups === null ? null : groups.length === 0 && mode === 'none' ? (
@@ -121,7 +132,7 @@ export function GroupsScreen({
 
         {mode === 'none' && (
           <Row style={{ marginBottom: 20 }}>
-            <Btn title={t('createGroup')} kind="accent" onPress={() => setMode('create')} style={{ flexGrow: 1 }} />
+            <Btn title={t('createGroup')} kind="accent" onPress={startCreate} style={{ flexGrow: 1 }} />
             <Btn title={t('joinGroup')} kind="ghost" onPress={() => setMode('join')} style={{ flexGrow: 1 }} />
             <Btn title={t('exploreGroups')} kind="ghost" onPress={onExplore} style={{ flexGrow: 1, flexBasis: '100%' }} />
           </Row>

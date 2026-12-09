@@ -28,12 +28,12 @@ export function AdminStats({ uid, onBack }: { uid: string; onBack: () => void })
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 60 }}>
-      <View style={{ backgroundColor: brand.green, paddingTop: ins.top + 14, paddingBottom: 22, paddingHorizontal: 20 }}>
+      <View style={{ backgroundColor: c.bg, paddingTop: ins.top + 14, paddingBottom: 4, paddingHorizontal: 20 }}>
         <Pressable accessibilityRole="button" onPress={onBack} style={{ paddingVertical: 6 }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>‹ {t('myAccount')}</Text>
+          <Text style={{ color: brand.green, fontWeight: '700' }}>‹ {t('myAccount')}</Text>
         </Pressable>
-        <H1 color="#fff">📊 {t('statsTitle')}</H1>
-        <P style={{ color: '#ffffffc0' }}>
+        <H1>📊 {t('statsTitle')}</H1>
+        <P muted>
           {stats ? t('statsUpdated', { time: new Date(stats.at).toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : t('statsNone')}
         </P>
       </View>

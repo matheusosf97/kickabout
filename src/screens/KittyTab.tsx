@@ -8,6 +8,7 @@ import type { Contrib, Expense, ExpenseKind } from '../types';
 import { Avatar, Btn, Card, Field, H2, P, Row, Segmented, money, useColors, useToast, brand } from '../ui';
 import { StatusChip } from './common';
 import { startOfToday, useG } from './GroupScreen';
+import { MoneyReport } from './MoneyReport';
 
 type Viewing = { url: string; path?: string; title: string } | null;
 
@@ -28,6 +29,7 @@ export function KittyTab() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, maxWidth: 720, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+      <MoneyReport />
       <H2>{t('kittyTitle')}</H2>
       <P muted>{t('kittyHint')}</P>
       {creating ? (

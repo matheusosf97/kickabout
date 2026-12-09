@@ -75,6 +75,8 @@ npx eas-cli@latest build --profile preview --platform android
 
 **Painel do app:** em Minha conta, as contas listadas em `ADMIN_UIDS` (arquivo `functions/.env.kickabout-88662`) veem o botão "📊 Painel do app": contas, pessoas ativas (hoje, 7 e 30 dias, por dia), plataforma (iPhone, Android, web) e grupos, jogos e times criados. Os números são recalculados a cada hora pela função `statsHourly`, ou na hora pelo botão Atualizar.
 
+**Kickabout Pro:** assinatura do organizador (R$ 9,90/mês ou R$ 99/ano). Libera, nos grupos que ele organiza: cobrança automática (lembrete 1, 2 e 3 dias depois do jogo para quem não pagou, função `paymentDunning`), "Quem está devendo" e relatório em planilha (aba Caixa), tradução do chat e mais de 1 grupo organizado (o grátis organiza 1, regra no Firestore). O status fica em `users/{uid}.pro` e o servidor copia para `groups/{gid}.pro` (`ownerSync`). Contas em `ADMIN_UIDS` têm Pro liberado. Para ligar a cobrança das lojas, veja STORE.md (C2).
+
 **Versão web (endereço fixo):** https://kickabout-play.web.app usa as mesmas contas e dados do app. Para atualizar:
 
 ```bash
