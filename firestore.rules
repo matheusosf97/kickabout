@@ -32,6 +32,110 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // ---------- times fixos e amistosos ----------
+    function clubPath(cid) { return /databases/$(database)/documents/clubs/$(cid); }
+    function club(cid) { return get(clubPath(cid)).data; }
+    function inClub(cid) { return signedIn() && me() in club(cid).members; }
+    function captainOf(cid) { return signedIn() && me() in club(cid).captains; }
+    function profileOk(d) {
+      return d.keys().hasOnly(['name', 'joinedAt', 'team', 'pos', 'selfLevel'])
+        && (!('pos' in d) || d.pos in ['gk', 'def', 'mid', 'fwd'])
+        && (!('selfLevel' in d) || d.selfLevel in [2, 3, 4])
+        && d.name is string && d.name.size() <= 40
+        && (!('team' in d) || (d.team is map && d.team.keys().hasOnly(['id', 'name', 'cc']) && d.team.name is string && d.team.name.size() <= 60));
+    }
+
+    match /clubCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && getAfter(clubPath(request.resource.data.cid)).data.ownerId == me()
+        && getAfter(clubPath(request.resource.data.cid)).data.code == code;
+    }
+
+    match /publicClubs/{cid} {
+      allow read: if signedIn();
+    }
+
+    match /clubs/{cid} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == me()
+        && request.resource.data.captains == [me()]
+        && request.resource.data.members == [me()]
+        && request.resource.data.code is string
+        && !('record' in request.resource.data)
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+      allow update: if signedIn() && (
+        // capitão edita o time (sem trocar dono, código nem o retrospecto, e sem tirar o dono)
+        (me() in resource.data.captains
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.code == resource.data.code
+          && request.resource.data.get('record', null) == resource.data.get('record', null)
+          && resource.data.ownerId in request.resource.data.captains
+          && resource.data.ownerId in request.resource.data.members
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40)
+        // entrar com o código
+        || (changed().hasOnly(['members', 'joinCode'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet())
+          && request.resource.data.joinCode == resource.data.code)
+        // sair (o dono não sai)
+        || (changed().hasOnly(['members', 'captains'])
+          && me() != resource.data.ownerId
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+          && request.resource.data.captains.toSet() == resource.data.captains.toSet().difference([me()].toSet()))
+      );
+      allow delete: if signedIn() && resource.data.ownerId == me();
+
+      match /members/{uid} {
+        allow read: if inClub(cid);
+        allow create, update: if signedIn() && me() == uid && me() in getAfter(clubPath(cid)).data.members && profileOk(request.resource.data);
+        allow delete: if signedIn() && (me() == uid || captainOf(cid));
+      }
+    }
+
+    // amistoso: o capitão de um time desafia outro time aberto; o capitão do outro aceita ou recusa
+    match /challenges/{chid} {
+      allow read: if inClub(resource.data.fromId) || inClub(resource.data.toId);
+      allow create: if captainOf(request.resource.data.fromId)
+        && request.resource.data.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'when', 'place', 'note', 'format', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.toId != request.resource.data.fromId
+        && club(request.resource.data.toId).get('open', false) == true
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == me()
+        && request.resource.data.when is number
+        && request.resource.data.place is string && request.resource.data.place.size() <= 120
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300;
+      allow update: if
+        // desafiado aceita ou recusa
+        (captainOf(resource.data.toId) && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'respondedAt']) && request.resource.data.status in ['accepted', 'declined'])
+        // desafiante cancela
+        || (captainOf(resource.data.fromId) && resource.data.status in ['pending', 'accepted']
+          && changed().hasOnly(['status', 'respondedAt']) && request.resource.data.status == 'cancelled')
+        // desafiado também pode cancelar depois de aceitar
+        || (captainOf(resource.data.toId) && resource.data.status == 'accepted'
+          && changed().hasOnly(['status', 'respondedAt']) && request.resource.data.status == 'cancelled')
+        // placar: capitão de qualquer um dos dois, só em amistoso aceito
+        || ((captainOf(resource.data.fromId) || captainOf(resource.data.toId)) && resource.data.status == 'accepted'
+          && changed().hasOnly(['fromScore', 'toScore', 'resultBy', 'resultAt'])
+          && request.resource.data.resultBy == me()
+          && request.resource.data.fromScore is int && request.resource.data.fromScore >= 0 && request.resource.data.fromScore <= 99
+          && request.resource.data.toScore is int && request.resource.data.toScore >= 0 && request.resource.data.toScore <= 99);
+
+      match /rsvps/{uid} {
+        function ch() { return get(/databases/$(database)/documents/challenges/$(chid)).data; }
+        allow read: if inClub(ch().fromId) || inClub(ch().toId);
+        allow create, update: if signedIn() && me() == uid
+          && ch().status == 'accepted'
+          && request.resource.data.keys().hasOnly(['uid', 'cid', 'name', 'going', 'at'])
+          && request.resource.data.uid == uid
+          && request.resource.data.cid in [ch().fromId, ch().toId]
+          && inClub(request.resource.data.cid)
+          && request.resource.data.going is bool;
+        allow delete: if signedIn() && me() == uid;
+      }
+    }
+
     match /groups/{gid} {
       allow read: if signedIn() && me() in resource.data.members;
 

@@ -44,3 +44,16 @@ test('no waiting list when the game has no spot limit', () => {
   const after = [1, 2, 3, 4].map((i) => ({ uid: 'u' + i, at: i }));
   assert.strictEqual(promotedAfterDrop({ uid: 'x', at: 0 }, after, Infinity), null);
 });
+
+test('club record counts only accepted friendlies with a score', () => {
+  const { clubRecord } = require('./lib');
+  const ch = [
+    { fromId: 'a', toId: 'b', status: 'accepted', fromScore: 3, toScore: 1 },
+    { fromId: 'b', toId: 'a', status: 'accepted', fromScore: 2, toScore: 2 },
+    { fromId: 'b', toId: 'a', status: 'accepted', fromScore: 4, toScore: 0 },
+    { fromId: 'a', toId: 'b', status: 'cancelled', fromScore: 9, toScore: 0 },
+    { fromId: 'a', toId: 'b', status: 'accepted' },
+  ];
+  assert.deepStrictEqual(clubRecord('a', ch), { w: 1, d: 1, l: 1 });
+  assert.deepStrictEqual(clubRecord('b', ch), { w: 1, d: 1, l: 1 });
+});

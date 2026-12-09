@@ -7,7 +7,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView, lang } = require('./lib');
+const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView, lang, publicClubView, clubRecord } = require('./lib');
 
 initializeApp();
 const db = getFirestore();
@@ -183,6 +183,84 @@ exports.onMemberCreated = onDocumentCreated('groups/{gid}/members/{uid}', async 
     }),
     { gid: group.id, tab: 'group' },
   );
+});
+
+// ---------- times fixos e amistosos ----------
+exports.onClubWritten = onDocumentWritten('clubs/{cid}', async (event) => {
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const ref = db.doc(`publicClubs/${event.params.cid}`);
+  if (!after) {
+    if (before && before.code)
+      await db
+        .doc(`clubCodes/${before.code}`)
+        .delete()
+        .catch(() => {});
+    await db.recursiveDelete(db.collection(`clubs/${event.params.cid}/members`)).catch(() => {});
+    return ref.delete().catch(() => {});
+  }
+  const view = publicClubView(after, Date.now());
+  if (view) await ref.set(view);
+  else if (before && before.open) await ref.delete().catch(() => {});
+});
+
+async function clubUsers(cid, onlyCaptains) {
+  const s = await db.doc(`clubs/${cid}`).get();
+  if (!s.exists) return [];
+  const c = s.data();
+  return getUsers(onlyCaptains ? c.captains || [] : c.members || []);
+}
+
+const chDate = (c, u) => formatDate(c.when, u.lang, u.timeZone || 'UTC');
+
+exports.onChallengeCreated = onDocumentCreated('challenges/{chid}', async (event) => {
+  const c = event.data && event.data.data();
+  if (!c) return;
+  const users = await clubUsers(c.toId, true);
+  await send(users, (u) => ({ title: '⚔️ ' + c.fromName, body: text('chNew', u.lang, { team: c.fromName, you: c.toName, date: chDate(c, u) }) }), {
+    cid: c.toId,
+    chid: event.params.chid,
+  });
+});
+
+exports.onChallengeUpdated = onDocumentUpdated('challenges/{chid}', async (event) => {
+  const b = event.data.before.data();
+  const c = event.data.after.data();
+  const chid = event.params.chid;
+  const title = `${c.fromName} x ${c.toName}`;
+  if (b.status !== c.status) {
+    if (c.status === 'accepted') {
+      const users = [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))];
+      await send(users, (u) => ({ title, body: text('chAccepted', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+    } else if (c.status === 'declined') {
+      const users = await clubUsers(c.fromId, true);
+      await send(users, (u) => ({ title, body: text('chDeclined', u.lang, { team: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+    } else if (c.status === 'cancelled') {
+      const who = b.status === 'accepted' ? [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))] : await clubUsers(c.toId, true);
+      await send(who, (u) => ({ title, body: text('chCancelled', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+    }
+  }
+  const scoreChanged = b.fromScore !== c.fromScore || b.toScore !== c.toScore;
+  if (scoreChanged || b.status !== c.status) {
+    for (const cid of [c.fromId, c.toId]) {
+      const [x, y] = await Promise.all([
+        db.collection('challenges').where('fromId', '==', cid).get(),
+        db.collection('challenges').where('toId', '==', cid).get(),
+      ]);
+      const rec = clubRecord(
+        cid,
+        [...x.docs, ...y.docs].map((d) => d.data()),
+      );
+      await db
+        .doc(`clubs/${cid}`)
+        .update({ record: rec })
+        .catch(() => {});
+    }
+  }
+  if (scoreChanged && typeof c.fromScore === 'number' && !b.resultAt) {
+    const users = [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))].filter((u) => u.uid !== c.resultBy);
+    await send(users, (u) => ({ title, body: text('chResult', u.lang, { a: c.fromName, b: c.toName, sa: c.fromScore, sb: c.toScore }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+  }
 });
 
 // 1) Jogo novo -> todos do grupo (menos quem criou)
@@ -513,6 +591,20 @@ exports.onAccountDeleted = functionsV1
     contribs.docs.forEach((d) => writer.delete(d.ref));
     requests.docs.forEach((d) => writer.delete(d.ref));
     squads.docs.forEach((d) => ((d.data().members || []).length <= 1 ? writer.delete(d.ref) : writer.update(d.ref, { members: FieldValue.arrayRemove(uid) })));
+    const clubs = await db.collection('clubs').where('members', 'array-contains', uid).get();
+    const emptyClubs = [];
+    clubs.docs.forEach((c) => {
+      const data = c.data();
+      const others = (data.members || []).filter((m) => m !== uid);
+      if (!others.length) return emptyClubs.push(c);
+      if (data.ownerId === uid) {
+        const next = (data.captains || []).find((a) => a !== uid) || others[0];
+        writer.update(c.ref, { ownerId: next });
+        writer.update(c.ref, { captains: FieldValue.arrayUnion(next) });
+      }
+      writer.update(c.ref, { members: FieldValue.arrayRemove(uid), captains: FieldValue.arrayRemove(uid) });
+      writer.delete(c.ref.collection('members').doc(uid));
+    });
     const emptyGroups = [];
     groups.docs.forEach((g) => {
       const data = g.data();
@@ -533,6 +625,7 @@ exports.onAccountDeleted = functionsV1
     });
     writer.delete(db.doc(`users/${uid}`));
     await writer.close();
+    for (const c of emptyClubs) await c.ref.delete();
     for (const g of emptyGroups) {
       if (g.data().code)
         await db

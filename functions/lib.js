@@ -20,6 +20,11 @@ const T = {
     joinOpen: '{name} joined the group.',
     joinApproved: 'You are in! Welcome to {group}.',
     joinRejected: 'Your request to join {group} was not accepted this time.',
+    chNew: '{team} challenged {you} to a friendly on {date}. Open the team to accept or decline.',
+    chAccepted: 'Friendly on! {a} vs {b}, {date}. Confirm if you are playing.',
+    chDeclined: '{team} declined the friendly on {date}.',
+    chCancelled: 'Friendly {a} vs {b} on {date} was cancelled.',
+    chResult: 'Final score: {a} {sa} x {sb} {b}.',
   },
   pt: {
     newGame: 'Pelada marcada: {date}. Toque para confirmar presença.',
@@ -40,6 +45,11 @@ const T = {
     joinOpen: '{name} entrou no grupo.',
     joinApproved: 'Pedido aceito! Bem-vindo(a) ao {group}.',
     joinRejected: 'Seu pedido para entrar no {group} não foi aceito desta vez.',
+    chNew: '{team} desafiou o {you} para um amistoso em {date}. Abra o time para aceitar ou recusar.',
+    chAccepted: 'Amistoso marcado! {a} x {b}, {date}. Confirme se você vai.',
+    chDeclined: '{team} recusou o amistoso de {date}.',
+    chCancelled: 'O amistoso {a} x {b} de {date} foi cancelado.',
+    chResult: 'Placar final: {a} {sa} x {sb} {b}.',
   },
   es: {
     newGame: 'Nuevo partido {date}. Toca para confirmar tu cupo.',
@@ -60,6 +70,11 @@ const T = {
     joinOpen: '{name} se unió al grupo.',
     joinApproved: '¡Aceptado! Bienvenido(a) a {group}.',
     joinRejected: 'Tu solicitud para unirte a {group} no fue aceptada esta vez.',
+    chNew: '{team} desafió a {you} a un amistoso el {date}. Abre el equipo para aceptar o rechazar.',
+    chAccepted: '¡Amistoso confirmado! {a} vs {b}, {date}. Confirma si vas.',
+    chDeclined: '{team} rechazó el amistoso del {date}.',
+    chCancelled: 'Se canceló el amistoso {a} vs {b} del {date}.',
+    chResult: 'Resultado final: {a} {sa} x {sb} {b}.',
   },
 };
 const LOCALE = { en: 'en-AU', pt: 'pt-BR', es: 'es-ES' };
@@ -105,6 +120,38 @@ function publicView(g, nextAt, now) {
   };
 }
 
+// Cópia pública de um time aberto para "Times perto de mim".
+function publicClubView(c, now) {
+  if (!c || !c.open || !c.geo || typeof c.geo.lat !== 'number' || typeof c.geo.lng !== 'number' || !c.geohash) return null;
+  const r = c.record || {};
+  return {
+    name: String(c.name || '').slice(0, 40),
+    city: String(c.city || '').slice(0, 60),
+    about: String(c.about || '').slice(0, 300),
+    lat: c.geo.lat,
+    lng: c.geo.lng,
+    geohash: String(c.geohash),
+    format: c.format || 7,
+    memberCount: (c.members || []).length,
+    record: { w: r.w || 0, d: r.d || 0, l: r.l || 0 },
+    updatedAt: now,
+  };
+}
+
+// Retrospecto de um time a partir dos amistosos com placar.
+function clubRecord(cid, challenges) {
+  const r = { w: 0, d: 0, l: 0 };
+  for (const c of challenges) {
+    if (c.status !== 'accepted' || typeof c.fromScore !== 'number' || typeof c.toScore !== 'number') continue;
+    const mine = c.fromId === cid ? c.fromScore : c.toScore;
+    const theirs = c.fromId === cid ? c.toScore : c.fromScore;
+    if (mine > theirs) r.w++;
+    else if (mine === theirs) r.d++;
+    else r.l++;
+  }
+  return r;
+}
+
 function text(key, l, vars = {}) {
   let s = T[lang(l)][key] || T.en[key] || key;
   for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v));
@@ -146,6 +193,8 @@ function chunk(arr, n) {
 }
 
 module.exports = {
+  publicClubView,
+  clubRecord,
   publicView,
   T,
   text,

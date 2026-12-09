@@ -154,3 +154,66 @@ export interface Contrib {
   reviewedBy?: string;
   at: number;
 }
+
+/** Time fixo (para amistosos contra outros times). */
+export interface Club {
+  id: string;
+  name: string;
+  city: string;
+  about?: string;
+  format: number; // jogadores por time
+  ownerId: string;
+  captains: string[];
+  members: string[];
+  code: string;
+  open?: boolean; // aparece em "Times perto de mim" e aceita desafios
+  geo?: { lat: number; lng: number };
+  geohash?: string;
+  record?: { w: number; d: number; l: number }; // calculado no servidor
+  timeZone?: string;
+}
+
+/** Cópia pública de um time aberto (mantida pelo servidor). */
+export interface PublicClub {
+  id: string;
+  name: string;
+  city: string;
+  about: string;
+  lat: number;
+  lng: number;
+  geohash: string;
+  format: number;
+  memberCount: number;
+  record: { w: number; d: number; l: number };
+  distanceKm?: number;
+}
+
+export type ChallengeStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+/** Amistoso: um time desafia outro. */
+export interface Challenge {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  toName: string;
+  when: number;
+  place: string;
+  note: string;
+  format: number;
+  status: ChallengeStatus;
+  createdBy: string;
+  createdAt: number;
+  fromScore?: number;
+  toScore?: number;
+  resultBy?: string;
+  resultAt?: number;
+}
+
+export interface ChallengeRsvp {
+  uid: string;
+  cid: string; // de qual time
+  name: string;
+  going: boolean;
+  at: number;
+}

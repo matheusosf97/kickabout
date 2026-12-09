@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useRef, useState } from 'react';
+import { useI18n } from './i18n';
 import {
   ActivityIndicator,
   Animated,
@@ -150,8 +151,11 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 export function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
   const c = useColors();
+  const { t } = useI18n();
   const b = (txt: string, d: number) => (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t(d > 0 ? 'increase' : 'decrease')} (${value})`}
       onPress={() => onChange(Math.max(min, Math.min(max, value + d)))}
       style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }}
     >

@@ -161,6 +161,8 @@ STATS & RANKING
 • Game times always shown in your own time zone
 • Find open groups near you and join in one tap, or ask the organiser to let you in
 • Make your group open to everyone, or keep it invite-only
+• Create your own team and challenge other teams nearby to a friendly, with a win/draw/loss record
+• Chat translated automatically into your language (optional)
 • Group kitty: split the cost of a new ball, or start a kitty for bibs and let everyone chip in
 
 GROUP CHAT
@@ -205,6 +207,8 @@ SORTEIO DE TIMES
 • Times equilibrados pelo nível de cada jogador (só os organizadores veem)
 • Encontre grupos abertos perto de você e entre num toque, ou peça para o organizador aprovar
 • Deixe seu grupo aberto a todos ou só com convite
+• Monte seu time fixo e desafie outros times perto para um amistoso, com campanha de vitórias, empates e derrotas
+• Chat traduzido automaticamente para o seu idioma (opcional)
 
 ESTATÍSTICAS E RANKING
 • Lance placar, gols, assistências e o craque do jogo
@@ -258,6 +262,8 @@ ESTADÍSTICAS Y RANKING
 • Muestra tu equipo: clubes y selecciones de todo el mundo
 • Horario del partido siempre en tu zona horaria
 • Caja del grupo: divide el costo de una pelota nueva o abre una colecta para los petos
+• Arma tu equipo fijo y desafía a otros equipos cercanos a un amistoso, con récord de victorias, empates y derrotas
+• Chat traducido automáticamente a tu idioma (opcional)
 
 CHAT DEL GRUPO con opciones para denunciar y bloquear.
 

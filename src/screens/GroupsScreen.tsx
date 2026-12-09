@@ -4,6 +4,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
 import { createGroup, joinGroup, useMyGroups } from '../data';
+import { joinClub } from '../clubs';
+import { ClubsSection } from './ClubsSection';
 import { useI18n } from '../i18n';
 import { Avatar, Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
 import { FormatPicker } from './common';
@@ -18,7 +20,21 @@ function defaultCurrency() {
   return l?.currencyCode || REGION_CURRENCY[(l?.regionCode || '').toUpperCase()] || 'USD';
 }
 
-export function GroupsScreen({ user, onOpen, onAccount, onExplore }: { user: User; onOpen: (gid: string) => void; onAccount: () => void; onExplore: () => void }) {
+export function GroupsScreen({
+  user,
+  onOpen,
+  onAccount,
+  onExplore,
+  onOpenClub,
+  onExploreClubs,
+}: {
+  user: User;
+  onOpen: (gid: string) => void;
+  onAccount: () => void;
+  onExplore: () => void;
+  onOpenClub: (cid: string) => void;
+  onExploreClubs: () => void;
+}) {
   const { t } = useI18n();
   const c = useColors();
   const toast = useToast();
@@ -54,7 +70,11 @@ export function GroupsScreen({ user, onOpen, onAccount, onExplore }: { user: Use
     setBusy(true);
     try {
       const gid = await joinGroup(user.uid, myName, code);
-      if (!gid) toast(t('codeNotFound'));
+      const cid = gid ? null : await joinClub(user.uid, myName, code);
+      if (cid) {
+        setMode('none');
+        onOpenClub(cid);
+      } else if (!gid) toast(t('codeNotFound'));
       else {
         setMode('none');
         onOpen(gid);
@@ -143,6 +163,7 @@ export function GroupsScreen({ user, onOpen, onAccount, onExplore }: { user: Use
           </Card>
         )}
 
+        {mode === 'none' && <ClubsSection user={user} onOpen={onOpenClub} onExplore={onExploreClubs} />}
       </View>
     </ScrollView>
   );

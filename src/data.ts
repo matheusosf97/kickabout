@@ -154,6 +154,8 @@ export async function setMyProfile(uid: string, patch: PlayerProfile) {
   await setDoc(doc(db, 'users', uid), data, { merge: true });
   const groups = await getDocs(query(collection(db, 'groups'), where('members', 'array-contains', uid)));
   await Promise.all(groups.docs.map((g) => updateDoc(doc(db, 'groups', g.id, 'members', uid), data).catch(() => {})));
+  const clubs = await getDocs(query(collection(db, 'clubs'), where('members', 'array-contains', uid))).catch(() => null);
+  await Promise.all((clubs?.docs ?? []).map((c) => updateDoc(doc(db, 'clubs', c.id, 'members', uid), data).catch(() => {})));
 }
 
 export async function createGroup(uid: string, name: string, g: Partial<Group>) {
