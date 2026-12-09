@@ -5,10 +5,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { createGame, deleteGame, reviewPayment, setGoing, uploadReceipt, useRsvps } from '../data';
 import { useI18n } from '../i18n';
-import type { Rsvp } from '../types';
+import type { Game, Rsvp } from '../types';
 import { teamLabel } from '../teams';
 import { posLabel } from './PlayerFields';
-import { Avatar, Btn, Card, Field, H2, P, Row, money, useColors, useToast, brand } from '../ui';
+import { Avatar, Btn, Card, Field, H2, P, Row, Segmented, money, useColors, useToast, brand } from '../ui';
+import { share } from '../price';
 import { FormatPicker, GameChips, Pitch, StatusChip, statusTone } from './common';
 import { startOfToday, useG } from './GroupScreen';
 
@@ -32,6 +33,7 @@ export function GameTab() {
   const mine = rsvps[g.me];
   const isPast = game ? game.when < startOfToday() : false;
   const free = !!game && !(game.price > 0);
+  const each = game ? share(game, inList.length) : 0;
 
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -120,10 +122,13 @@ export function GameTab() {
               </Text>
               <VenueTime when={game.when} tz={g.group.timeZone} />
               <P muted>
-                {free ? t('free') : money(game.price, cur, locale)} · {t('confirmed')} {unlimited ? `${inList.length} · ${t('noLimit')}` : `${inList.length}/${cap}`}
+                {free ? t('free') : game.split ? t('eachPrice', { price: money(each, cur, locale) }) : money(game.price, cur, locale)} · {t('confirmed')} {unlimited ? `${inList.length} · ${t('noLimit')}` : `${inList.length}/${cap}`}
                 {free ? '' : ` · ${t('paidCount')} ${going.filter((r) => r.status === 'paid').length}`}
                 {wait.length ? ` · ${t('waitlist')} ${wait.length}` : ''}
               </P>
+              {!free && game.split && (
+                <P muted>💰 {t('splitLine', { total: money(game.price, cur, locale), n: Math.max(1, inList.length), each: money(each, cur, locale) })}</P>
+              )}
               {!!game.format && <P muted>🥅 {t('formatLabel', { n: game.format })}</P>}
               {!!game.place && <P muted>📍 {game.place}</P>}
               {!!game.notes && <P muted>{game.notes}</P>}
@@ -159,8 +164,9 @@ export function GameTab() {
                     ? t('msgReview')
                     : mine.status === 'rejected'
                       ? t('msgRejected')
-                      : t('msgPending', { price: money(game.price, cur, locale) })}
+                      : t('msgPending', { price: money(each, cur, locale) })}
               </P>
+              {!free && game.split && mine.status !== 'paid' && <P muted style={{ marginTop: 6 }}>{t('splitNote')}</P>}
               {!free && mine.status !== 'paid' && !!g.group.payInfo && (
                 <View style={{ backgroundColor: c.bg, borderRadius: 12, padding: 12, marginTop: 10, gap: 8 }}>
                   <P muted>{t('payTo')}</P>
@@ -232,7 +238,10 @@ function NewGame() {
   init.setDate(init.getDate() + 1);
   init.setHours(20, 0, 0, 0);
   const [when, setWhen] = useState(init);
-  const [price, setPrice] = useState(String(g.group.price || ''));
+  // começa como o último jogo marcado: quem divide o total costuma dividir sempre
+  const lastSplit = !!g.games.reduce<Game | null>((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null)?.split;
+  const [mode, setMode] = useState<'each' | 'split'>(lastSplit ? 'split' : 'each');
+  const [price, setPrice] = useState(lastSplit ? '' : String(g.group.price || ''));
   const [isFree, setIsFree] = useState(!(g.group.price > 0));
   const [spots, setSpots] = useState(String(g.group.spots || 14));
   const [noLimit, setNoLimit] = useState(false);
@@ -249,6 +258,7 @@ function NewGame() {
         when: when.getTime(),
         createdBy: g.me,
         price: isFree ? 0 : Number(price.replace(',', '.')) || 0,
+        ...(!isFree && mode === 'split' ? { split: true } : {}),
         spots: noLimit ? 0 : Math.max(2, Number(spots) || 14),
         format,
         place: place.trim(),
@@ -327,6 +337,23 @@ function NewGame() {
         </View>
         <Switch value={noLimit} onValueChange={setNoLimit} trackColor={{ true: brand.green }} />
       </Row>
+      {!isFree && (
+        <View style={{ marginTop: 10 }}>
+          <Segmented
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              // o valor padrão do grupo é por pessoa: não serve como total
+              setPrice(m === 'split' ? '' : String(g.group.price || ''));
+            }}
+            options={[
+              { v: 'each', label: t('pricePerPerson') },
+              { v: 'split', label: t('priceSplit') },
+            ]}
+          />
+          {mode === 'split' && <P muted style={{ marginTop: 6 }}>{t('splitHint')}</P>}
+        </View>
+      )}
       <FormatPicker value={format} onChange={(n) => { setFormat(n); setSpots(String(n * 2)); }} />
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 120 }}>
@@ -335,7 +362,7 @@ function NewGame() {
               <P muted>{t('free')}</P>
             </View>
           ) : (
-            <Field label={`${t('price')} (${g.group.currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+            <Field label={`${mode === 'split' ? t('totalCost') : t('price')} (${g.group.currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
           )}
         </View>
         <View style={{ flex: 1, minWidth: 100 }}>

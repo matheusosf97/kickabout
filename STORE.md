@@ -139,6 +139,7 @@ No more “who’s in?” threads or payment screenshots lost in the group chat.
 
 WHO’S PLAYING
 • Schedule games with date, time, venue, price and number of spots
+• Or enter the total cost and it’s split among everyone who confirmed
 • Choose the format: futsal (5), 6, 7-a-side, 8, 9 or full 11-a-side
 • Players confirm in one tap; extra players go on a waiting list automatically
 • When someone drops out, the next in line is notified that they’re in
@@ -192,6 +193,7 @@ Chega de “quem vai?” no grupo e de print de comprovante perdido no meio da c
 
 QUEM VAI JOGAR
 • Marque o jogo com data, horário, local, valor e vagas
+• Ou coloque o valor total e o app divide entre quem confirmou
 • Escolha o campo: futsal (5), 6, society (7), 8, 9 ou campo de 11
 • A galera confirma num toque; quem passar do limite vai para a lista de espera
 • Quando alguém desiste, o próximo da espera é avisado de que entrou
@@ -243,6 +245,7 @@ Kickabout es la forma más fácil de organizar el partido semanal con tus amigos
 
 QUIÉN JUEGA
 • Programa partidos con fecha, hora, lugar, precio y cupos
+• O pon el costo total y se divide entre los confirmados
 • Elige el formato: futsal (5), 6, fútbol 7, 8, 9 o fútbol 11
 • Los jugadores confirman en un toque; los que sobran pasan a lista de espera
 • Si alguien se baja, el siguiente recibe aviso de que entró

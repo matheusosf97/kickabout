@@ -95,6 +95,7 @@ export interface Game {
   bench?: string[]; // ficou de fora no sorteio (entra na próxima)
   drawnBy?: string; // quem sorteou
   drawnAt?: number;
+  split?: boolean; // price é o custo total, dividido entre os confirmados
 }
 
 /** Panelinha: amigos que querem cair no mesmo time no sorteio. */
