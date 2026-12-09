@@ -192,7 +192,32 @@ function chunk(arr, n) {
   return out;
 }
 
+// Painel do app: resume as contas. Cada conta: { created, active, platform } (ms; platform ios/android/web ou vazio).
+const DAY = 864e5;
+function dayKey(ms, tz) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+}
+function summarize(accounts, now, tz) {
+  const today = dayKey(now, tz);
+  const plats = ['ios', 'android', 'web'];
+  const out = { total: accounts.length, new7: 0, today: 0, d7: 0, d30: 0, platforms: {}, at: now, day: today };
+  for (const p of [...plats, 'other']) out.platforms[p] = { total: 0, d7: 0 };
+  for (const a of accounts) {
+    const active = a.active || 0;
+    if (now - (a.created || 0) < 7 * DAY) out.new7++;
+    if (active && dayKey(active, tz) === today) out.today++;
+    if (now - active < 7 * DAY) out.d7++;
+    if (now - active < 30 * DAY) out.d30++;
+    const p = plats.includes(a.platform) ? a.platform : 'other';
+    out.platforms[p].total++;
+    if (now - active < 7 * DAY) out.platforms[p].d7++;
+  }
+  return out;
+}
+
 module.exports = {
+  summarize,
+  dayKey,
   publicClubView,
   clubRecord,
   publicView,

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addDoc,
   arrayRemove,
@@ -109,7 +111,7 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; translateChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string> }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; translateChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string>; appAdmin?: boolean }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
@@ -474,3 +476,46 @@ export const saveResult = (gid: string, gameId: string, by: string, data: { scor
     resultAt: Date.now(),
     resultBy: by,
   });
+
+/** Uso do app (para o painel): plataforma e último dia em que a pessoa abriu. Grava no máximo uma vez por dia. */
+export async function markSeen(uid: string) {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const key = `seen:${uid}`;
+  if ((await AsyncStorage.getItem(key).catch(() => null)) === today) return;
+  await setDoc(doc(db, 'users', uid), { lastSeenAt: Date.now(), platform: Platform.OS }, { merge: true });
+  await AsyncStorage.setItem(key, today).catch(() => {});
+}
+
+export interface AppStats {
+  total: number;
+  new7: number;
+  today: number;
+  d7: number;
+  d30: number;
+  platforms: Record<'ios' | 'android' | 'web' | 'other', { total: number; d7: number }>;
+  groups: number;
+  openGroups: number;
+  games: number;
+  upcoming: number;
+  clubs: number;
+  challenges: number;
+  at: number;
+  day: string;
+}
+export function useAppStats() {
+  const [stats, setStats] = useState<AppStats | null>(null);
+  const [days, setDays] = useState<{ day: string; today: number }[]>([]);
+  useEffect(() => onSnapshot(doc(db, 'adminStats', 'summary'), (s) => setStats((s.data() as AppStats) ?? null), () => {}), []);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, 'adminStats', 'summary', 'days'), orderBy('day', 'desc'), limit(14)),
+        (s) => setDays(s.docs.map((d) => d.data() as { day: string; today: number }).reverse()),
+        () => {},
+      ),
+    [],
+  );
+  return { stats, days };
+}
+export const requestStats = (uid: string) => addDoc(collection(db, 'adminStats', 'summary', 'requests'), { by: uid, at: Date.now() });

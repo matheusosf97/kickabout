@@ -16,7 +16,24 @@ service cloud.firestore {
 
     // perfil + tokens de notificação: só a própria pessoa lê e escreve
     match /users/{uid} {
-      allow read, write: if signedIn() && me() == uid;
+      allow read, delete: if signedIn() && me() == uid;
+      // appAdmin (quem vê o painel do app) só o servidor marca
+      allow create: if signedIn() && me() == uid && !('appAdmin' in request.resource.data);
+      allow update: if signedIn() && me() == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appAdmin']);
+    }
+
+    // painel do app: números agregados, só para quem o servidor marcou
+    function appAdmin() {
+      return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.get('appAdmin', false) == true;
+    }
+    match /adminStats/summary {
+      allow read: if appAdmin();
+      match /days/{day} {
+        allow read: if appAdmin();
+      }
+      match /requests/{id} {
+        allow create: if appAdmin() && request.resource.data.keys().hasOnly(['by', 'at']) && request.resource.data.by == me();
+      }
     }
 
     // código de convite -> id do grupo

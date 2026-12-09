@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -10,6 +10,8 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { GroupsScreen } from './src/screens/GroupsScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { AdminStats } from './src/screens/AdminStats';
+import { markSeen } from './src/data';
 import { ExploreScreen } from './src/screens/ExploreScreen';
 import { ClubScreen } from './src/screens/ClubScreen';
 import { ExploreClubs } from './src/screens/ExploreClubs';
@@ -23,6 +25,7 @@ function Root() {
   const [gid, setGid] = useState<string | null>(null);
   const [tab, setTab] = useState<string | undefined>(undefined);
   const [account, setAccount] = useState(false);
+  const [stats, setStats] = useState(false);
   const [explore, setExplore] = useState(false);
   const [club, setClub] = useState<string | null>(null);
   const [exploreClubs, setExploreClubs] = useState<{ from: string | null } | null>(null);
@@ -33,10 +36,22 @@ function Root() {
     if (!user) {
       setGid(null);
       setAccount(false);
+      setStats(false);
       setExplore(false);
       setClub(null);
       setExploreClubs(null);
-    } else registerPush(user.uid);
+    } else {
+      registerPush(user.uid);
+      markSeen(user.uid).catch(() => {});
+    }
+  }, [user]);
+  // conta como ativo também quando o app volta do segundo plano num outro dia
+  useEffect(() => {
+    if (!user) return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') markSeen(user.uid).catch(() => {});
+    });
+    return () => sub.remove();
   }, [user]);
   // idioma salvo no perfil para as notificações chegarem no idioma certo
   useEffect(() => {
@@ -84,7 +99,8 @@ function Root() {
   if (gid) return <GroupScreen key={gid + (tab ?? '')} gid={gid} user={user} onExit={exit} initialTab={tab} />;
   if (exploreClubs) return <ExploreClubs user={user} fromCid={exploreClubs.from} onBack={() => setExploreClubs(null)} />;
   if (club) return <ClubScreen user={user} cid={club} onBack={() => setClub(null)} onChallenge={(cid) => setExploreClubs({ from: cid })} />;
-  if (account) return <AccountScreen user={user} onBack={() => setAccount(false)} />;
+  if (account && stats) return <AdminStats uid={user.uid} onBack={() => setStats(false)} />;
+  if (account) return <AccountScreen user={user} onBack={() => setAccount(false)} onStats={() => setStats(true)} />;
   if (explore)
     return (
       <ExploreScreen

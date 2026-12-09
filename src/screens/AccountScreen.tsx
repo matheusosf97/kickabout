@@ -13,7 +13,7 @@ import { TeamPicker } from './TeamPicker';
 import { Partners } from './Partners';
 
 /** Tudo o que é da pessoa (vale para todos os grupos): perfil, idioma, avisos, bloqueios e a conta. */
-export function AccountScreen({ user, onBack }: { user: User; onBack: () => void }) {
+export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: () => void; onStats: () => void }) {
   const { t } = useI18n();
   const c = useColors();
   const toast = useToast();
@@ -63,6 +63,8 @@ export function AccountScreen({ user, onBack }: { user: User; onBack: () => void
           </View>
           <PlayerFields pos={val('pos')} selfLevel={val('selfLevel')} onChange={save} />
         </Card>
+
+        {prefs.appAdmin && <Btn title={t('statsOpen')} kind="ghost" onPress={onStats} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />}
 
         {!!groups && <Partners uid={user.uid} groupIds={groups.map((x) => x.id)} />}
 

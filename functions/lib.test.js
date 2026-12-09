@@ -57,3 +57,28 @@ test('club record counts only accepted friendlies with a score', () => {
   assert.deepStrictEqual(clubRecord('a', ch), { w: 1, d: 1, l: 1 });
   assert.deepStrictEqual(clubRecord('b', ch), { w: 1, d: 1, l: 1 });
 });
+
+test('summarize counts accounts by activity window and platform', () => {
+  const { summarize } = require('./lib');
+  const now = Date.UTC(2026, 11, 9, 2); // 13h em Sydney
+  const h = 3600e3;
+  const s = summarize(
+    [
+      { created: now - 30 * 864e5, active: now - h, platform: 'ios' },
+      { created: now - 2 * 864e5, active: now - 3 * 864e5, platform: 'web' },
+      { created: now - 60 * 864e5, active: now - 20 * 864e5, platform: 'android' },
+      { created: now - 90 * 864e5, active: now - 90 * 864e5 },
+      { created: now - 864e5, active: now - 14 * h, platform: 'web' }, // 23h de ontem em Sydney
+    ],
+    now,
+    'Australia/Sydney',
+  );
+  assert.strictEqual(s.total, 5);
+  assert.strictEqual(s.new7, 2);
+  assert.strictEqual(s.today, 1);
+  assert.strictEqual(s.d7, 3);
+  assert.strictEqual(s.d30, 4);
+  assert.deepStrictEqual(s.platforms.web, { total: 2, d7: 2 });
+  assert.deepStrictEqual(s.platforms.other, { total: 1, d7: 0 });
+  assert.strictEqual(s.day, '2026-12-09');
+});

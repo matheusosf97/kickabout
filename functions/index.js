@@ -2,12 +2,26 @@
 // Enviadas pelo serviço de push da Expo, que entrega no iPhone (APNs) e no Android (FCM).
 
 const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView, lang, publicClubView, clubRecord } = require('./lib');
+const {
+  text,
+  formatDate,
+  formatMoney,
+  shareOf,
+  promotedAfterDrop,
+  sameTeams,
+  chunk,
+  publicView,
+  lang,
+  publicClubView,
+  clubRecord,
+  summarize,
+} = require('./lib');
 
 initializeApp();
 const db = getFirestore();
@@ -231,13 +245,19 @@ exports.onChallengeUpdated = onDocumentUpdated('challenges/{chid}', async (event
   if (b.status !== c.status) {
     if (c.status === 'accepted') {
       const users = [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))];
-      await send(users, (u) => ({ title, body: text('chAccepted', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+      await send(users, (u) => ({ title, body: text('chAccepted', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), {
+        chid,
+        clubs: `${c.fromId},${c.toId}`,
+      });
     } else if (c.status === 'declined') {
       const users = await clubUsers(c.fromId, true);
       await send(users, (u) => ({ title, body: text('chDeclined', u.lang, { team: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
     } else if (c.status === 'cancelled') {
       const who = b.status === 'accepted' ? [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))] : await clubUsers(c.toId, true);
-      await send(who, (u) => ({ title, body: text('chCancelled', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+      await send(who, (u) => ({ title, body: text('chCancelled', u.lang, { a: c.fromName, b: c.toName, date: chDate(c, u) }) }), {
+        chid,
+        clubs: `${c.fromId},${c.toId}`,
+      });
     }
   }
   const scoreChanged = b.fromScore !== c.fromScore || b.toScore !== c.toScore;
@@ -259,7 +279,10 @@ exports.onChallengeUpdated = onDocumentUpdated('challenges/{chid}', async (event
   }
   if (scoreChanged && typeof c.fromScore === 'number' && !b.resultAt) {
     const users = [...(await clubUsers(c.fromId)), ...(await clubUsers(c.toId))].filter((u) => u.uid !== c.resultBy);
-    await send(users, (u) => ({ title, body: text('chResult', u.lang, { a: c.fromName, b: c.toName, sa: c.fromScore, sb: c.toScore }) }), { chid, clubs: `${c.fromId},${c.toId}` });
+    await send(users, (u) => ({ title, body: text('chResult', u.lang, { a: c.fromName, b: c.toName, sa: c.fromScore, sb: c.toScore }) }), {
+      chid,
+      clubs: `${c.fromId},${c.toId}`,
+    });
   }
 });
 
@@ -555,6 +578,54 @@ exports.paymentReminder = onSchedule({ schedule: 'every 60 minutes', timeZone: '
     );
     await g.ref.update({ reminderSent: true });
   }
+});
+
+// 5b) Painel do app (só para ADMIN_UIDS, em functions/.env.<projeto>): números agregados, sem dados pessoais.
+const ADMIN_UIDS = (process.env.ADMIN_UIDS || '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
+const STATS_TZ = process.env.STATS_TZ || 'Australia/Sydney';
+
+async function computeStats() {
+  const now = Date.now();
+  const seen = {};
+  (await db.collection('users').select('lastSeenAt', 'platform').get()).forEach((d) => (seen[d.id] = d.data()));
+  const accounts = [];
+  let token;
+  do {
+    const page = await getAuth().listUsers(1000, token);
+    for (const u of page.users) {
+      const s = seen[u.uid] || {};
+      const refresh = Date.parse(u.metadata.lastRefreshTime || u.metadata.lastSignInTime || u.metadata.creationTime) || 0;
+      accounts.push({ created: Date.parse(u.metadata.creationTime) || 0, active: Math.max(s.lastSeenAt || 0, refresh), platform: s.platform || '' });
+    }
+    token = page.pageToken;
+  } while (token);
+  const summary = summarize(accounts, now, STATS_TZ);
+  const count = async (q) => (await q.count().get()).data().count;
+  summary.groups = await count(db.collection('groups'));
+  summary.openGroups = await count(db.collection('publicGroups'));
+  summary.games = await count(db.collectionGroup('games'));
+  summary.upcoming = await count(db.collectionGroup('games').where('when', '>=', now));
+  summary.clubs = await count(db.collection('clubs'));
+  summary.challenges = await count(db.collection('challenges'));
+  await db.doc('adminStats/summary').set(summary);
+  await db.doc(`adminStats/summary/days/${summary.day}`).set({ day: summary.day, today: summary.today, total: summary.total, groups: summary.groups });
+  // marca quem vê o painel (as regras não deixam ninguém marcar a si mesmo)
+  for (const uid of ADMIN_UIDS) await db.doc(`users/${uid}`).set({ appAdmin: true }, { merge: true });
+  return summary;
+}
+
+exports.statsHourly = onSchedule({ schedule: 'every 60 minutes', timeZone: 'UTC' }, async () => {
+  await computeStats();
+});
+
+// botão "Atualizar" do painel
+exports.onStatsRequest = onDocumentCreated('adminStats/summary/requests/{id}', async (event) => {
+  const by = event.data && event.data.data().by;
+  if (ADMIN_UIDS.includes(by)) await computeStats();
+  await event.data.ref.delete().catch(() => {});
 });
 
 // 6) Conta excluída -> apaga comprovantes, mensagens do chat, presenças e o perfil da pessoa.
