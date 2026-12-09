@@ -61,6 +61,12 @@
           "isAndroidForegroundServiceEnabled": false
         }
       ]
-    ]
+    ],
+    "owner": "matheusosf",
+    "extra": {
+      "eas": {
+        "projectId": "f4575746-bdc5-4e96-983e-719e61a3dcfd"
+      }
+    }
   }
 }
