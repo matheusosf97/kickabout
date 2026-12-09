@@ -7,7 +7,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { onDocumentCreated, onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView } = require('./lib');
+const { text, formatDate, formatMoney, shareOf, promotedAfterDrop, sameTeams, chunk, publicView, lang } = require('./lib');
 
 initializeApp();
 const db = getFirestore();
@@ -303,6 +303,37 @@ exports.onRsvpWritten = onDocumentWritten('groups/{gid}/games/{gameId}/rsvps/{ui
 });
 
 // 4) Chat -> todos do grupo, menos quem mandou e quem desligou o aviso do chat
+// Tradução automática do chat (Google Cloud Translation). Em testes no emulador, FAKE_TRANSLATE=1 usa uma tradução de mentira.
+let translator = null;
+async function translateTo(textIn, target) {
+  if (process.env.FAKE_TRANSLATE === '1') return { text: `[${target}] ${textIn}`, src: textIn.startsWith('Oi') ? 'pt' : 'en' };
+  if (!translator) {
+    const { Translate } = require('@google-cloud/translate').v2;
+    translator = new Translate();
+  }
+  const [out, meta] = await translator.translate(textIn, { to: target, format: 'text' });
+  const src = meta && meta.data && meta.data.translations && meta.data.translations[0] && meta.data.translations[0].detectedSourceLanguage;
+  return { text: out, src: (src || '').slice(0, 2).toLowerCase() };
+}
+
+// Traduz para os idiomas de quem ligou "Traduzir mensagens" (só se a mensagem estiver em outro idioma).
+async function translateMessage(textIn, targets) {
+  const tr = {};
+  let src = null;
+  if (!textIn || !targets.length) return { tr, src };
+  try {
+    const first = await translateTo(textIn, targets[0]);
+    src = first.src || null;
+    if (src !== targets[0]) tr[targets[0]] = first.text;
+    const rest = targets.slice(1).filter((l) => l !== src);
+    const outs = await Promise.all(rest.map((l) => translateTo(textIn, l)));
+    rest.forEach((l, i) => (tr[l] = outs[i].text));
+  } catch (e) {
+    logger.warn('translate failed', { message: e && e.message });
+  }
+  return { tr, src };
+}
+
 exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', async (event) => {
   const m = event.data && event.data.data();
   if (!m) return;
@@ -310,9 +341,13 @@ exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', as
   if (!group) return;
   const member = await db.doc(`groups/${group.id}/members/${m.uid}`).get();
   const name = (member.exists && member.data().name) || m.name || '';
-  const users = (await getUsers((group.members || []).filter((u) => u !== m.uid))).filter((u) => u.notifyChat !== false);
-  const body = String(m.text || '').slice(0, 140);
-  await send(users, () => ({ title: `${group.name} · ${name}`, body }), {
+  const others = await getUsers((group.members || []).filter((u) => u !== m.uid));
+  const original = String(m.text || '');
+  const targets = [...new Set(others.filter((u) => u.translateChat).map((u) => lang(u.lang)))];
+  const { tr, src } = await translateMessage(original, targets);
+  if (Object.keys(tr).length || src) await event.data.ref.update({ tr, ...(src ? { lang: src } : {}) }).catch(() => {});
+  const users = others.filter((u) => u.notifyChat !== false);
+  await send(users, (u) => ({ title: `${group.name} · ${name}`, body: String((u.translateChat && tr[lang(u.lang)]) || original).slice(0, 140) }), {
     gid: group.id,
     tab: 'chat',
   });

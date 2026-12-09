@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { updateProfile, User } from 'firebase/auth';
 import { logout } from '../push';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
-import { deleteAccount, setBlocked, setMyProfile, setNotifyChat, useMyGroups, useMyPrefs, type PlayerProfile } from '../data';
+import { deleteAccount, setBlocked, setMyProfile, setNotifyChat, setTranslateChat, useMyGroups, useMyPrefs, type PlayerProfile } from '../data';
 import { useI18n } from '../i18n';
 import { Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
 import { LanguagePicker } from './LanguagePicker';
@@ -71,6 +71,18 @@ export function AccountScreen({ user, onBack }: { user: User; onBack: () => void
           <Row style={{ justifyContent: 'space-between', marginTop: 16, flexWrap: 'nowrap' }}>
             <P>{t('notifChat')}</P>
             <Switch value={prefs.notifyChat !== false} onValueChange={(v) => setNotifyChat(user.uid, v).catch(() => toast(t('saveError')))} trackColor={{ true: brand.green }} />
+          </Row>
+          <Row style={{ justifyContent: 'space-between', marginTop: 16, flexWrap: 'nowrap' }}>
+            <View style={{ flex: 1 }}>
+              <P>{t('translateChat')}</P>
+              <P muted>{t('translateChatHint')}</P>
+            </View>
+            <Switch
+              accessibilityLabel={t('translateChat')}
+              value={!!prefs.translateChat}
+              onValueChange={(v) => setTranslateChat(user.uid, v).catch(() => toast(t('saveError')))}
+              trackColor={{ true: brand.green }}
+            />
           </Row>
         </Card>
 

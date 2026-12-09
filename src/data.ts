@@ -109,7 +109,7 @@ export function useMessages(gid: string) {
 }
 
 export function useMyPrefs(uid: string) {
-  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string> }>({});
+  const [prefs, setPrefs] = useState<{ notifyChat?: boolean; translateChat?: boolean; blocked?: string[]; team?: FavTeam | null; pos?: Position | null; selfLevel?: number | null; name?: string; blockedNames?: Record<string, string> }>({});
   useEffect(() => onSnapshot(doc(db, 'users', uid), (s) => setPrefs((s.data() as any) ?? {}), () => {}), [uid]);
   return prefs;
 }
@@ -123,6 +123,7 @@ export const setBlocked = (uid: string, other: string, on: boolean, name?: strin
 export const deleteMessage = (gid: string, id: string) => deleteDoc(doc(db, 'groups', gid, 'messages', id));
 export const reportMessage = (gid: string, m: Message, by: string) =>
   addDoc(collection(db, 'groups', gid, 'reports'), { msgId: m.id, text: m.text, reportedUid: m.uid, by, at: Date.now() });
+export const setTranslateChat = (uid: string, on: boolean) => setDoc(doc(db, 'users', uid), { translateChat: on }, { merge: true });
 export const setNotifyChat = (uid: string, on: boolean) => setDoc(doc(db, 'users', uid), { notifyChat: on }, { merge: true });
 
 // ---------- escrita ----------

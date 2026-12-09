@@ -8,7 +8,7 @@ import { useG } from './GroupScreen';
 
 export function ChatTab() {
   const g = useG();
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const c = useColors();
   const toast = useToast();
   const all = useMessages(g.gid);
@@ -17,6 +17,15 @@ export function ChatTab() {
   const msgs = all.filter((m) => !blocked.includes(m.uid));
   const [text, setText] = useState('');
   const [sel, setSel] = useState<Message | null>(null);
+  // mensagens em que a pessoa pediu para ver o original
+  const [orig, setOrig] = useState<Set<string>>(new Set());
+  const toggleOrig = (id: string) =>
+    setOrig((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const act = async (fn: () => Promise<unknown>, ok?: string) => {
     setSel(null);
@@ -74,7 +83,22 @@ export function ChatTab() {
                 {mine ? t('you').charAt(0).toUpperCase() + t('you').slice(1) : g.nameOf(m.uid) !== '—' ? g.nameOf(m.uid) : m.name} ·{' '}
                 {new Date(m.at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
               </Text>
-              <Text style={{ color: mine ? '#fff' : c.ink, fontSize: 16 }}>{m.text}</Text>
+              {(() => {
+                const tx = !mine && prefs.translateChat ? m.tr?.[lang] : undefined;
+                const showOrig = !tx || orig.has(m.id);
+                return (
+                  <>
+                    <Text style={{ color: mine ? '#fff' : c.ink, fontSize: 16 }}>{showOrig ? m.text : tx}</Text>
+                    {!!tx && (
+                      <Pressable accessibilityRole="button" onPress={() => toggleOrig(m.id)} hitSlop={8}>
+                        <Text style={{ color: c.mut, fontSize: 12, marginTop: 4 }}>
+                          🌐 {showOrig ? t('showTranslation') : `${t('translated')} · ${t('showOriginal')}`}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </>
+                );
+              })()}
             </Pressable>
           );
         }}

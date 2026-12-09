@@ -124,6 +124,8 @@ export interface Message {
   name: string;
   text: string;
   at: number;
+  tr?: Record<string, string>; // tradução automática por idioma (feita no servidor)
+  lang?: string; // idioma detectado da mensagem
 }
 
 export type ExpenseKind = 'split' | 'kitty';
