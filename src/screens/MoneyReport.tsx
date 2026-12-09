@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { loadRsvps } from '../data';
+import { loadRsvps, useProEnforced } from '../data';
 import { useI18n } from '../i18n';
 import { ledger, ledgerCsv } from '../ledger';
 import { useOpenPro } from '../pro';
@@ -26,7 +26,8 @@ export function MoneyReport() {
   const from = range === 'all' ? 0 : range === '3m' ? now - 91 * 864e5 : new Date(new Date(now).getFullYear(), 0, 1).getTime();
   const games = g.games.filter((x) => x.when >= from && x.when <= now);
   const key = `${g.gid}:${games.map((x) => x.id).join(',')}`;
-  const pro = !!g.group.pro;
+  const enforced = useProEnforced();
+  const pro = !enforced || !!g.group.pro;
 
   useEffect(() => {
     if (!pro || !g.isAdmin) return;
@@ -77,7 +78,7 @@ export function MoneyReport() {
     <Card>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
         <H2>💸 {t('debtTitle')}</H2>
-        <ProTag />
+        {enforced && <ProTag />}
       </Row>
       <Segmented
         value={range}

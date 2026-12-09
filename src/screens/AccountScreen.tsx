@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { updateProfile, User } from 'firebase/auth';
 import { logout } from '../push';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
-import { proActive, deleteAccount, setBlocked, setMyProfile, setNotifyChat, setTranslateChat, useMyGroups, useMyPrefs, type PlayerProfile } from '../data';
+import { proActive, useProEnforced, deleteAccount, setBlocked, setMyProfile, setNotifyChat, setTranslateChat, useMyGroups, useMyPrefs, type PlayerProfile } from '../data';
 import { useI18n } from '../i18n';
 import { useOpenPro } from '../pro';
 import { Btn, Card, Field, H1, H2, P, Row, useColors, useToast, brand } from '../ui';
@@ -22,6 +22,7 @@ export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: (
   const prefs = useMyPrefs(user.uid);
   const openPro = useOpenPro();
   const isPro = proActive(prefs.pro);
+  const enforced = useProEnforced();
   const groups = useMyGroups(user.uid);
   const [name, setName] = useState<string | null>(null);
   const [edit, setEdit] = useState<PlayerProfile>({});
@@ -67,6 +68,7 @@ export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: (
           <PlayerFields pos={val('pos')} selfLevel={val('selfLevel')} onChange={save} />
         </Card>
 
+        {enforced && (
         <Card style={{ borderColor: isPro ? c.ok : brand.orange, borderWidth: 1.5 }}>
           <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <H2>{t('proCard')}</H2>
@@ -75,6 +77,7 @@ export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: (
           <P muted>{t(isPro ? 'proCardOn' : 'proCardOff')}</P>
           <Btn small kind={isPro ? 'ghost' : 'accent'} title={t('proSee')} onPress={() => openPro('general')} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
         </Card>
+        )}
 
         {prefs.appAdmin && <Btn title={t('statsOpen')} kind="ghost" onPress={onStats} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />}
 
@@ -90,7 +93,7 @@ export function AccountScreen({ user, onBack, onStats }: { user: User; onBack: (
             <View style={{ flex: 1 }}>
               <P>{t('translateChat')}</P>
               <P muted>{t('translateChatHint')}</P>
-              <P muted style={{ marginTop: 4 }}>⭐ {t('translateProHint')}</P>
+              {enforced && <P muted style={{ marginTop: 4 }}>⭐ {t('translateProHint')}</P>}
             </View>
             <Switch
               accessibilityLabel={t('translateChat')}

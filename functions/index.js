@@ -109,6 +109,9 @@ async function syncPublic(gid, group) {
 
 // Kickabout Pro: o status fica em users/{uid}.pro (só o servidor escreve) e é copiado para os grupos que a pessoa organiza
 // (groups/{gid}.pro), para os recursos Pro valerem para todo mundo do grupo. ownedGroups limita o plano grátis a 1 grupo.
+// Interruptor do Pro: enquanto a assinatura não está à venda nas lojas (PRO_ENFORCED != 1), todo mundo tem os recursos.
+const PRO_ENFORCED = process.env.PRO_ENFORCED === '1';
+const groupHasPro = (group) => !PRO_ENFORCED || !!(group && group.pro);
 const proActive = (u) => !!(u && u.pro && u.pro.active && (!u.pro.until || u.pro.until > Date.now()));
 async function ownerSync(uid) {
   if (!uid) return;
@@ -471,7 +474,7 @@ exports.onMessageCreated = onDocumentCreated('groups/{gid}/messages/{msgId}', as
   const others = await getUsers((group.members || []).filter((u) => u !== m.uid));
   const original = String(m.text || '');
   // tradução do chat é recurso Pro: só nos grupos cujo organizador assina
-  const targets = group.pro ? [...new Set(others.filter((u) => u.translateChat).map((u) => lang(u.lang)))] : [];
+  const targets = groupHasPro(group) ? [...new Set(others.filter((u) => u.translateChat).map((u) => lang(u.lang)))] : [];
   const { tr, src } = await translateMessage(original, targets);
   if (Object.keys(tr).length || src) await event.data.ref.update({ tr, ...(src ? { lang: src } : {}) }).catch(() => {});
   const users = others.filter((u) => u.notifyChat !== false);
@@ -639,6 +642,8 @@ async function computeStats() {
   summary.challenges = await count(db.collection('challenges'));
   summary.pro = await count(db.collection('users').where('pro.active', '==', true));
   summary.proGroups = await count(db.collection('groups').where('pro', '==', true));
+  // o app e as regras leem o interruptor daqui
+  await db.doc('config/app').set({ proEnforced: PRO_ENFORCED }, { merge: true });
   await db.doc('adminStats/summary').set(summary);
   await db.doc(`adminStats/summary/days/${summary.day}`).set({ day: summary.day, today: summary.today, total: summary.total, groups: summary.groups });
   // marca quem vê o painel (as regras não deixam ninguém marcar a si mesmo)
@@ -678,7 +683,7 @@ exports.paymentDunning = onSchedule({ schedule: 'every 60 minutes', timeZone: 'U
     if (!(game.price > 0) || n >= 3 || now < game.when + (n + 1) * DAY) continue;
     const gid = g.ref.parent.parent.id;
     const group = await getGroup(gid);
-    if (!group || !group.pro) continue;
+    if (!group || !groupHasPro(group)) continue;
     const going = (await g.ref.collection('rsvps').where('going', '==', true).get()).docs
       .map((d) => ({ uid: d.id, ...d.data() }))
       .sort((a, b) => a.at - b.at)

@@ -23,6 +23,11 @@ service cloud.firestore {
       allow update: if signedIn() && me() == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['appAdmin', 'pro', 'ownedGroups']);
     }
 
+    // configuração do app (só o servidor grava)
+    match /config/{doc} {
+      allow read: if signedIn();
+    }
+
     // painel do app: números agregados, só para quem o servidor marcou
     function appAdmin() {
       return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.get('appAdmin', false) == true;
@@ -162,8 +167,14 @@ service cloud.firestore {
         && myUser().get('pro', {}).get('active', false) == true
         && myUser().get('pro', {}).get('until', 9999999999999) > request.time.toMillis();
     }
+    // interruptor do Pro (config/app.proEnforced, gravado pelo servidor): desligado, ninguém tem limite
+    function proEnforced() {
+      return exists(/databases/$(database)/documents/config/app)
+        && get(/databases/$(database)/documents/config/app).data.get('proEnforced', false) == true;
+    }
     function canOwnAnotherGroup() {
-      return !exists(/databases/$(database)/documents/users/$(me()))
+      return !proEnforced()
+        || !exists(/databases/$(database)/documents/users/$(me()))
         || myUser().get('ownedGroups', 0) < 1
         || iAmPro();
     }

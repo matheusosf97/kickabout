@@ -540,3 +540,10 @@ export async function loadRsvps(gid: string, gameIds: string[]): Promise<Record<
   );
   return out;
 }
+
+/** Interruptor do Pro (o servidor grava). Desligado: todo mundo tem os recursos e o Pro fica escondido. */
+export function useProEnforced() {
+  const [on, setOn] = useState(false);
+  useEffect(() => onSnapshot(doc(db, 'config', 'app'), (s) => setOn(s.data()?.proEnforced === true), () => setOn(false)), []);
+  return on;
+}

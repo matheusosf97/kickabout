@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { User } from 'firebase/auth';
-import { createGroup, joinGroup, proActive, useMyGroups, useMyPrefs } from '../data';
+import { createGroup, joinGroup, proActive, useMyGroups, useMyPrefs, useProEnforced } from '../data';
 import { useOpenPro } from '../pro';
 import { joinClub } from '../clubs';
 import { ClubsSection } from './ClubsSection';
@@ -43,9 +43,10 @@ export function GroupsScreen({
   const groups = useMyGroups(user.uid);
   const prefs = useMyPrefs(user.uid);
   const openPro = useOpenPro();
+  const enforced = useProEnforced();
   // plano grátis: organiza 1 grupo (participar de outros é sempre livre)
   const ownsOne = (groups ?? []).some((g) => g.ownerId === user.uid) || (prefs.ownedGroups ?? 0) >= 1;
-  const startCreate = () => (ownsOne && !proActive(prefs.pro) ? openPro('groups') : setMode('create'));
+  const startCreate = () => (enforced && ownsOne && !proActive(prefs.pro) ? openPro('groups') : setMode('create'));
   const [mode, setMode] = useState<'none' | 'create' | 'join'>('none');
   const [code, setCode] = useState('');
   const [f, setF] = useState({ name: '', location: '', payInfo: '', currency: defaultCurrency(), price: '', spots: '14', format: 7 });

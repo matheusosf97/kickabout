@@ -94,6 +94,7 @@ O app já tem a tela "Seja Pro", os recursos Pro e o controle no servidor (`user
 2. **Google Play Console → Monetizar → Assinaturas:** os mesmos dois IDs e preços.
 3. **RevenueCat** (grátis até US$ 2,5 mil por mês de receita): crie a conta, ligue os dois apps, crie o entitlement **pro** com os dois produtos e um webhook para o Firebase. Me passe só as **chaves públicas do SDK** (começam com `appl_` e `goog_`); a chave do webhook vai pelo formulário seguro, nunca pelo chat.
 4. Com isso, eu ligo o botão "Assinar" e o webhook que ativa o Pro na conta.
+5. Por último, mude `PRO_ENFORCED=1` em `functions/.env.kickabout-88662` e publique as funções: os limites do Pro passam a valer e a tela "Seja Pro" aparece. Até lá, todo mundo usa os recursos de graça e o Pro fica escondido.
 
 > Revisão da Apple: a tela de assinatura já mostra preço, período, renovação automática e links para Termos e Privacidade (exigência da diretriz 3.1.2). Nos termos de uso há a seção "Kickabout Pro".
 
