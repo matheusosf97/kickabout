@@ -154,20 +154,8 @@ export function GroupsScreen({
           <Card>
             <H2>{t('createGroup')}</H2>
             <Field label={t('groupName')} value={f.name} onChangeText={(v) => setF({ ...f, name: v })} maxLength={60} />
-            <Field label={t('location')} value={f.location} onChangeText={(v) => setF({ ...f, location: v })} maxLength={160} />
-            <Field label={t('payInfo')} value={f.payInfo} onChangeText={(v) => setF({ ...f, payInfo: v })} maxLength={200} multiline style={{ minHeight: 60, paddingTop: 10 }} />
             <FormatPicker value={f.format} onChange={(n) => setF({ ...f, format: n, spots: String(n * 2) })} />
-            <Row style={{ alignItems: 'flex-start' }}>
-              <View style={{ flex: 1, minWidth: 90 }}>
-                <Field label={t('currency')} value={f.currency} onChangeText={(v) => setF({ ...f, currency: v })} maxLength={3} autoCapitalize="characters" />
-              </View>
-              <View style={{ flex: 1, minWidth: 90 }}>
-                <Field label={t('defaultPrice')} value={f.price} onChangeText={(v) => setF({ ...f, price: v })} keyboardType="decimal-pad" />
-              </View>
-              <View style={{ flex: 1, minWidth: 90 }}>
-                <Field label={t('defaultSpots')} value={f.spots} onChangeText={(v) => setF({ ...f, spots: v })} keyboardType="number-pad" />
-              </View>
-            </Row>
+            <P muted style={{ marginTop: 8 }}>{t('createLaterHint')}</P>
             <Row style={{ marginTop: 14 }}>
               <Btn title={t('create')} kind="accent" onPress={doCreate} loading={busy} disabled={!f.name.trim()} />
               <Btn title={t('cancel')} kind="ghost" onPress={() => setMode('none')} />
