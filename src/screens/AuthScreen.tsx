@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View, Image } from 'react-native';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { auth, PRIVACY_URL, TERMS_URL } from '../firebase';
 import { saveUserName } from '../data';
@@ -72,7 +72,7 @@ export function AuthScreen() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <View style={{ backgroundColor: brand.green, paddingTop: 80, paddingBottom: 36, paddingHorizontal: 24 }}>
-          <Text style={{ fontSize: 54 }}>⚽</Text>
+          <Image source={require('../../assets/logo.png')} style={{ width: 72, height: 72, marginBottom: 6, borderRadius: 16, borderWidth: 2, borderColor: '#ffffff66' }} accessibilityIgnoresInvertColors />
           <H1 color="#fff">{t('appName')}</H1>
           <P style={{ color: '#ffffffd0' }}>{t('tagline')}</P>
         </View>
